@@ -95,7 +95,7 @@ func TestRedisFallback(t *testing.T) {
 	})
 	fixed := time.Unix(1000, 0)
 	r.fallback.now = func() time.Time { return fixed } // dial retries take wall time
-	mr.Close() // Redis goes away
+	mr.Close()                                         // Redis goes away
 	// rate 40 burst 8 with divisor 4 => local burst 2: two takes pass, third waits.
 	for i, wantZero := range []bool{true, true, false} {
 		res, err := r.Take(context.Background(), "ep", 40, 8)

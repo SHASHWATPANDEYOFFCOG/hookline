@@ -36,8 +36,10 @@ func (t traceHandler) Handle(ctx context.Context, r slog.Record) error {
 	}
 	return t.Handler.Handle(ctx, r)
 }
-func (t traceHandler) WithAttrs(a []slog.Attr) slog.Handler { return traceHandler{t.Handler.WithAttrs(a)} }
-func (t traceHandler) WithGroup(n string) slog.Handler      { return traceHandler{t.Handler.WithGroup(n)} }
+func (t traceHandler) WithAttrs(a []slog.Attr) slog.Handler {
+	return traceHandler{t.Handler.WithAttrs(a)}
+}
+func (t traceHandler) WithGroup(n string) slog.Handler { return traceHandler{t.Handler.WithGroup(n)} }
 
 // InitTracing installs a tracer provider exporting OTLP/HTTP to endpoint. With no endpoint
 // it still installs the W3C propagator, so trace context flows through the task row even

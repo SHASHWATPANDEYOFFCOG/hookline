@@ -167,4 +167,3 @@ func Scalar[T any](t testing.TB, pool *pgxpool.Pool, sql string, args ...any) T 
 	}
 	return v
 }
-

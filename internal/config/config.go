@@ -53,15 +53,15 @@ type Config struct {
 func Load(service string) (*Config, error) {
 	var errs []error
 	c := &Config{
-		Env:               getenv("HOOKLINE_ENV", "development"),
-		HTTPAddr:          getenv("HTTP_ADDR", ":8080"),
-		DatabaseURL:       os.Getenv("DATABASE_URL"),
-		RedisURL:          os.Getenv("REDIS_URL"),
-		PublicBaseURL:     getenv("PUBLIC_BASE_URL", "http://localhost:3000"),
-		OTelEndpoint:      os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
-		OTelServiceName:   getenv("OTEL_SERVICE_NAME", "hookline-"+service),
-		MetricsAddr:       getenv("METRICS_ADDR", ""),
-		MasterKeys:        map[int][]byte{},
+		Env:                 getenv("HOOKLINE_ENV", "development"),
+		HTTPAddr:            getenv("HTTP_ADDR", ":8080"),
+		DatabaseURL:         os.Getenv("DATABASE_URL"),
+		RedisURL:            os.Getenv("REDIS_URL"),
+		PublicBaseURL:       getenv("PUBLIC_BASE_URL", "http://localhost:3000"),
+		OTelEndpoint:        os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
+		OTelServiceName:     getenv("OTEL_SERVICE_NAME", "hookline-"+service),
+		MetricsAddr:         getenv("METRICS_ADDR", ""),
+		MasterKeys:          map[int][]byte{},
 		ChaosSigningSecrets: splitNonEmpty(os.Getenv("CHAOS_SIGNING_SECRETS")),
 	}
 	c.DBMaxConns = int32(intVar("DB_MAX_CONNS", 10, 1, 500, &errs))

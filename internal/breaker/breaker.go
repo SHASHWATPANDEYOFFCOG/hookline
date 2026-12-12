@@ -51,10 +51,10 @@ type Verdict struct {
 type Transition string
 
 const (
-	NoChange   Transition = ""
-	ToOpen     Transition = "opened"
-	ToClosed   Transition = "closed"
-	ReOpened   Transition = "reopened"
+	NoChange Transition = ""
+	ToOpen   Transition = "opened"
+	ToClosed Transition = "closed"
+	ReOpened Transition = "reopened"
 )
 
 // Breaker is implemented by Redis and Local.
@@ -70,7 +70,7 @@ type localEP struct {
 	state     State
 	openUntil time.Time
 	cool      time.Duration
-	probeAt   time.Time // zero = no probe in flight
+	probeAt   time.Time        // zero = no probe in flight
 	buckets   map[int64][2]int // unix second -> {total, failures}
 }
 
@@ -187,7 +187,9 @@ func NewRedis(c redis.UniversalClient, s Settings, onFallback func(error)) *Redi
 	return &Redis{client: c, s: s, fallback: NewLocal(s), OnFallback: onFallback, now: time.Now}
 }
 
-func keys(id string) []string { return []string{"hl:br:" + id, "hl:br:" + id + ":w", "hl:br:" + id + ":probe"} }
+func keys(id string) []string {
+	return []string{"hl:br:" + id, "hl:br:" + id + ":w", "hl:br:" + id + ":probe"}
+}
 
 func (r *Redis) fail(err error) {
 	if r.OnFallback != nil {

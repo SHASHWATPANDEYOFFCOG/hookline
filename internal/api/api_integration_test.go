@@ -407,8 +407,8 @@ func TestAPIKeys(t *testing.T) {
 	if r.header.Get("RateLimit-Limit") != "4" || r.header.Get("RateLimit-Remaining") == "" || r.header.Get("RateLimit-Reset") == "" {
 		t.Fatalf("missing RateLimit headers: %v", r.header)
 	}
-	k.must(403, "GET", "/v1/apps", nil)           // scope config:read missing
-	k.must(403, "GET", "/v1/me", nil)             // dashboard-only route
+	k.must(403, "GET", "/v1/apps", nil) // scope config:read missing
+	k.must(403, "GET", "/v1/me", nil)   // dashboard-only route
 	k.must(403, "POST", "/v1/api-keys", map[string]any{"name": "x", "scopes": []string{"messages:write"}})
 	r = k.do("POST", "/v1/apps/"+app+"/messages", map[string]any{"event_type": "invoice.paid", "payload": map[string]any{}})
 	if r.code != 429 || r.header.Get("Retry-After") == "" {

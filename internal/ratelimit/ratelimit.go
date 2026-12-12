@@ -5,8 +5,8 @@ package ratelimit
 
 import (
 	"context"
-	"errors"
 	_ "embed"
+	"errors"
 	"math"
 	"sync"
 	"time"

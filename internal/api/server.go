@@ -63,13 +63,13 @@ type authedFn func(w http.ResponseWriter, r *http.Request, p tenancy.Principal) 
 // Permissions used by routes. Reads are viewer-level (ADR-0007), writes developer, key and
 // secret management admin, membership owner. Scopes govern API keys.
 var (
-	permRead        = tenancy.Permission{MinRole: tenancy.RoleViewer, Scope: auth.ScopeConfigRead}
-	permWrite       = tenancy.Permission{MinRole: tenancy.RoleDeveloper, Scope: auth.ScopeConfigWrite}
-	permMsgRead     = tenancy.Permission{MinRole: tenancy.RoleViewer, Scope: auth.ScopeMessagesRead}
-	permMsgWrite    = tenancy.Permission{MinRole: tenancy.RoleDeveloper, Scope: auth.ScopeMessagesWrite}
-	permAdmin       = tenancy.Permission{MinRole: tenancy.RoleAdmin}
-	permOwner       = tenancy.Permission{MinRole: tenancy.RoleOwner}
-	permAnyUser     = tenancy.Permission{MinRole: tenancy.RoleViewer}
+	permRead     = tenancy.Permission{MinRole: tenancy.RoleViewer, Scope: auth.ScopeConfigRead}
+	permWrite    = tenancy.Permission{MinRole: tenancy.RoleDeveloper, Scope: auth.ScopeConfigWrite}
+	permMsgRead  = tenancy.Permission{MinRole: tenancy.RoleViewer, Scope: auth.ScopeMessagesRead}
+	permMsgWrite = tenancy.Permission{MinRole: tenancy.RoleDeveloper, Scope: auth.ScopeMessagesWrite}
+	permAdmin    = tenancy.Permission{MinRole: tenancy.RoleAdmin}
+	permOwner    = tenancy.Permission{MinRole: tenancy.RoleOwner}
+	permAnyUser  = tenancy.Permission{MinRole: tenancy.RoleViewer}
 )
 
 // Handler builds the full HTTP handler with middleware.

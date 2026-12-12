@@ -13,7 +13,7 @@ func TestBlockedRanges(t *testing.T) {
 		"127.0.0.1", "127.255.255.254", // loopback
 		"10.0.0.1", "10.255.255.255", // private
 		"172.16.0.1", "172.31.255.255", // private
-		"192.168.1.1",                   // private
+		"192.168.1.1",                    // private
 		"169.254.169.254", "169.254.0.1", // link-local + metadata
 		"100.64.0.1", "100.127.255.255", // CGNAT
 		"224.0.0.1", "255.255.255.255",
@@ -46,14 +46,14 @@ func TestValidateURL(t *testing.T) {
 	}{
 		{"https://1.1.1.1/webhook", true, false},
 		{"https://1.1.1.1:443/webhook", true, false},
-		{"http://1.1.1.1/webhook", false, false},          // http needs dev flag
-		{"https://1.1.1.1:8443/x", false, false},          // port
-		{"ftp://1.1.1.1/x", false, false},                 // scheme
-		{"https://user:pw@1.1.1.1/x", false, false},       // credentials
-		{"https://127.0.0.1/x", false, true},              // loopback
-		{"https://[::1]/x", false, true},                  // v6 loopback
+		{"http://1.1.1.1/webhook", false, false},    // http needs dev flag
+		{"https://1.1.1.1:8443/x", false, false},    // port
+		{"ftp://1.1.1.1/x", false, false},           // scheme
+		{"https://user:pw@1.1.1.1/x", false, false}, // credentials
+		{"https://127.0.0.1/x", false, true},        // loopback
+		{"https://[::1]/x", false, true},            // v6 loopback
 		{"https://169.254.169.254/latest/meta-data", false, true},
-		{"https://[::ffff:10.0.0.1]/x", false, true},      // mapped
+		{"https://[::ffff:10.0.0.1]/x", false, true}, // mapped
 		{"https://localhost/x", false, true},
 		{"https://api.localhost/x", false, true},
 		{"not a url", false, false},
