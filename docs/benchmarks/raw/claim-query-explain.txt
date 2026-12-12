@@ -1,0 +1,235 @@
+Pager usage is off.
+                                      scenario                                      
+------------------------------------------------------------------------------------
+ A. partial index delivery_tasks (next_attempt_at) WHERE status = pending (shipped)
+(1 row)
+
+ index_size 
+------------
+ 9464 kB
+(1 row)
+
+BEGIN
+                                                          QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Update on delivery_tasks t (actual time=6.840..13.551 rows=100.00 loops=1)
+   Buffers: shared hit=1838 read=41 dirtied=38 written=3
+   CTE due
+     ->  Limit (actual time=0.699..1.714 rows=100.00 loops=1)
+           Buffers: shared hit=118 read=21 dirtied=18
+           ->  LockRows (actual time=0.697..1.692 rows=100.00 loops=1)
+                 Buffers: shared hit=118 read=21 dirtied=18
+                 ->  Index Scan using delivery_tasks_due_idx on delivery_tasks (actual time=0.658..1.483 rows=100.00 loops=1)
+                       Index Cond: (next_attempt_at <= now())
+                       Filter: (status = 'pending'::task_status)
+                       Index Searches: 1
+                       Buffers: shared read=21
+   ->  Nested Loop (actual time=1.443..3.663 rows=100.00 loops=1)
+         Buffers: shared hit=512 read=27 dirtied=18
+         ->  CTE Scan on due (actual time=1.004..2.187 rows=100.00 loops=1)
+               Storage: Memory  Maximum Storage: 22kB
+               Buffers: shared hit=118 read=21 dirtied=18
+         ->  Index Scan using delivery_tasks_pkey on delivery_tasks t (actual time=0.013..0.013 rows=1.00 loops=100)
+               Index Cond: (id = due.id)
+               Index Searches: 100
+               Buffers: shared hit=394 read=6
+ Planning:
+   Buffers: shared hit=254 read=9
+ Planning Time: 21.139 ms
+ Execution Time: 18.251 ms
+(25 rows)
+
+ROLLBACK
+BEGIN
+                                                          QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Update on delivery_tasks t (actual time=0.208..3.947 rows=100.00 loops=1)
+   Buffers: shared hit=1886 dirtied=2 written=2
+   CTE due
+     ->  Limit (actual time=0.112..0.449 rows=100.00 loops=1)
+           Buffers: shared hit=121
+           ->  LockRows (actual time=0.111..0.432 rows=100.00 loops=1)
+                 Buffers: shared hit=121
+                 ->  Index Scan using delivery_tasks_due_idx on delivery_tasks (actual time=0.034..0.194 rows=100.00 loops=1)
+                       Index Cond: (next_attempt_at <= now())
+                       Filter: (status = 'pending'::task_status)
+                       Index Searches: 1
+                       Buffers: shared hit=21
+   ->  Nested Loop (actual time=0.139..1.160 rows=100.00 loops=1)
+         Buffers: shared hit=521
+         ->  CTE Scan on due (actual time=0.121..0.634 rows=100.00 loops=1)
+               Storage: Memory  Maximum Storage: 22kB
+               Buffers: shared hit=121
+         ->  Index Scan using delivery_tasks_pkey on delivery_tasks t (actual time=0.004..0.004 rows=1.00 loops=100)
+               Index Cond: (id = due.id)
+               Index Searches: 100
+               Buffers: shared hit=400
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.468 ms
+ Execution Time: 4.035 ms
+(25 rows)
+
+ROLLBACK
+                           scenario                            
+---------------------------------------------------------------
+ B. full index delivery_tasks (next_attempt_at) (no predicate)
+(1 row)
+
+DROP INDEX
+CREATE INDEX
+ANALYZE
+ index_size 
+------------
+ 14 MB
+(1 row)
+
+BEGIN
+                                                            QUERY PLAN                                                             
+-----------------------------------------------------------------------------------------------------------------------------------
+ Update on delivery_tasks t (actual time=734.562..739.601 rows=100.00 loops=1)
+   Buffers: shared hit=2374 read=17900 dirtied=21 written=9228
+   CTE due
+     ->  Limit (actual time=733.840..734.995 rows=100.00 loops=1)
+           Buffers: shared hit=306 read=17897 dirtied=18 written=9221
+           ->  LockRows (actual time=733.839..734.976 rows=100.00 loops=1)
+                 Buffers: shared hit=306 read=17897 dirtied=18 written=9221
+                 ->  Index Scan using delivery_tasks_full_idx on delivery_tasks (actual time=733.766..734.765 rows=100.00 loops=1)
+                       Index Cond: (next_attempt_at <= now())
+                       Filter: (status = 'pending'::task_status)
+                       Rows Removed by Filter: 1000000
+                       Index Searches: 1
+                       Buffers: shared hit=206 read=17897 dirtied=18 written=9221
+   ->  Nested Loop (actual time=733.883..735.737 rows=100.00 loops=1)
+         Buffers: shared hit=706 read=17897 dirtied=18 written=9221
+         ->  CTE Scan on due (actual time=733.852..735.160 rows=100.00 loops=1)
+               Storage: Memory  Maximum Storage: 22kB
+               Buffers: shared hit=306 read=17897 dirtied=18 written=9221
+         ->  Index Scan using delivery_tasks_pkey on delivery_tasks t (actual time=0.005..0.005 rows=1.00 loops=100)
+               Index Cond: (id = due.id)
+               Index Searches: 100
+               Buffers: shared hit=400
+ Planning:
+   Buffers: shared hit=65 read=1
+ Planning Time: 7.397 ms
+ Execution Time: 739.743 ms
+(26 rows)
+
+ROLLBACK
+BEGIN
+                                                            QUERY PLAN                                                             
+-----------------------------------------------------------------------------------------------------------------------------------
+ Update on delivery_tasks t (actual time=482.846..486.716 rows=100.00 loops=1)
+   Buffers: shared hit=2164 read=18102 dirtied=20 written=507
+   CTE due
+     ->  Limit (actual time=482.725..483.312 rows=100.00 loops=1)
+           Buffers: shared hit=101 read=18102 dirtied=18 written=505
+           ->  LockRows (actual time=482.724..483.297 rows=100.00 loops=1)
+                 Buffers: shared hit=101 read=18102 dirtied=18 written=505
+                 ->  Index Scan using delivery_tasks_full_idx on delivery_tasks (actual time=482.707..483.166 rows=100.00 loops=1)
+                       Index Cond: (next_attempt_at <= now())
+                       Filter: (status = 'pending'::task_status)
+                       Rows Removed by Filter: 1000000
+                       Index Searches: 1
+                       Buffers: shared hit=1 read=18102 dirtied=18 written=505
+   ->  Nested Loop (actual time=482.764..483.940 rows=100.00 loops=1)
+         Buffers: shared hit=501 read=18102 dirtied=18 written=505
+         ->  CTE Scan on due (actual time=482.736..483.452 rows=100.00 loops=1)
+               Storage: Memory  Maximum Storage: 22kB
+               Buffers: shared hit=101 read=18102 dirtied=18 written=505
+         ->  Index Scan using delivery_tasks_pkey on delivery_tasks t (actual time=0.004..0.004 rows=1.00 loops=100)
+               Index Cond: (id = due.id)
+               Index Searches: 100
+               Buffers: shared hit=400
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.360 ms
+ Execution Time: 486.808 ms
+(26 rows)
+
+ROLLBACK
+                           scenario                            
+---------------------------------------------------------------
+ C. no next_attempt_at index (status filter only via seq scan)
+(1 row)
+
+DROP INDEX
+ANALYZE
+BEGIN
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Update on delivery_tasks t (actual time=216.731..220.715 rows=100.00 loops=1)
+   Buffers: shared hit=2077 read=17408 dirtied=27 written=5, temp read=344 written=575
+   CTE due
+     ->  Limit (actual time=210.148..210.424 rows=100.00 loops=1)
+           Buffers: shared hit=347 read=17400 dirtied=19 written=3, temp read=344 written=575
+           ->  LockRows (actual time=210.147..210.408 rows=100.00 loops=1)
+                 Buffers: shared hit=347 read=17400 dirtied=19 written=3, temp read=344 written=575
+                 ->  Sort (actual time=210.044..210.099 rows=100.00 loops=1)
+                       Sort Key: delivery_tasks.next_attempt_at
+                       Sort Method: external merge  Disk: 4584kB
+                       Buffers: shared hit=228 read=17400 written=3, temp read=344 written=575
+                       ->  Bitmap Heap Scan on delivery_tasks (actual time=47.007..149.785 rows=116680.00 loops=1)
+                             Recheck Cond: ((status = 'pending'::task_status) AND (next_attempt_at <= now()))
+                             Heap Blocks: exact=17242
+                             Buffers: shared hit=228 read=17400 written=3
+                             ->  Bitmap Index Scan on delivery_tasks_endpoint_idx (actual time=43.521..43.521 rows=116680.00 loops=1)
+                                   Index Cond: ((status = 'pending'::task_status) AND (next_attempt_at <= now()))
+                                   Index Searches: 101
+                                   Buffers: shared hit=209 read=177
+   ->  Nested Loop (actual time=216.324..217.952 rows=100.00 loops=1)
+         Buffers: shared hit=739 read=17408 dirtied=19 written=3, temp read=344 written=575
+         ->  CTE Scan on due (actual time=210.159..210.543 rows=100.00 loops=1)
+               Storage: Memory  Maximum Storage: 22kB
+               Buffers: shared hit=347 read=17400 dirtied=19 written=3, temp read=344 written=575
+         ->  Index Scan using delivery_tasks_pkey on delivery_tasks t (actual time=0.073..0.073 rows=1.00 loops=100)
+               Index Cond: (id = due.id)
+               Index Searches: 100
+               Buffers: shared hit=392 read=8
+ Planning:
+   Buffers: shared hit=46 read=7
+ Planning Time: 8.240 ms
+ Execution Time: 236.922 ms
+(32 rows)
+
+ROLLBACK
+BEGIN
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Update on delivery_tasks t (actual time=165.494..169.394 rows=100.00 loops=1)
+   Buffers: shared hit=2096 read=17383 dirtied=27 written=4, temp read=345 written=576
+   CTE due
+     ->  Limit (actual time=164.793..165.076 rows=100.00 loops=1)
+           Buffers: shared hit=368 read=17376 dirtied=19 written=2, temp read=345 written=576
+           ->  LockRows (actual time=164.791..165.059 rows=100.00 loops=1)
+                 Buffers: shared hit=368 read=17376 dirtied=19 written=2, temp read=345 written=576
+                 ->  Sort (actual time=164.689..164.746 rows=100.00 loops=1)
+                       Sort Key: delivery_tasks.next_attempt_at
+                       Sort Method: external merge  Disk: 4592kB
+                       Buffers: shared hit=249 read=17376 written=2, temp read=345 written=576
+                       ->  Bitmap Heap Scan on delivery_tasks (actual time=18.280..109.043 rows=116958.00 loops=1)
+                             Recheck Cond: ((status = 'pending'::task_status) AND (next_attempt_at <= now()))
+                             Heap Blocks: exact=17242
+                             Buffers: shared hit=249 read=17376 written=2
+                             ->  Bitmap Index Scan on delivery_tasks_endpoint_idx (actual time=14.250..14.251 rows=116958.00 loops=1)
+                                   Index Cond: ((status = 'pending'::task_status) AND (next_attempt_at <= now()))
+                                   Index Searches: 101
+                                   Buffers: shared hit=212 read=171
+   ->  Nested Loop (actual time=165.392..166.857 rows=100.00 loops=1)
+         Buffers: shared hit=761 read=17383 dirtied=19 written=2, temp read=345 written=576
+         ->  CTE Scan on due (actual time=164.804..165.195 rows=100.00 loops=1)
+               Storage: Memory  Maximum Storage: 22kB
+               Buffers: shared hit=368 read=17376 dirtied=19 written=2, temp read=345 written=576
+         ->  Index Scan using delivery_tasks_pkey on delivery_tasks t (actual time=0.015..0.015 rows=1.00 loops=100)
+               Index Cond: (id = due.id)
+               Index Searches: 100
+               Buffers: shared hit=393 read=7
+ Planning:
+   Buffers: shared hit=5 read=4
+ Planning Time: 0.506 ms
+ Execution Time: 180.731 ms
+(32 rows)
+
+ROLLBACK
+CREATE INDEX
+ANALYZE

@@ -1,0 +1,30 @@
+time="2026-12-12T20:59:59+05:30" level=info msg="CHAOS_STATS {\"r0\":{\"received\":6001,\"succeeded\":6001,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":6001,\"duplicates\":0,\"lag_ms\":{\"count\":6001,\"p50\":14,\"p95\":461,\"p99\":2210}},\"r1\":{\"received\":6001,\"succeeded\":6001,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":6001,\"duplicates\":0,\"lag_ms\":{\"count\":6001,\"p50\":14,\"p95\":284,\"p99\":2280}},\"r2\":{\"received\":6001,\"succeeded\":6001,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":6001,\"duplicates\":0,\"lag_ms\":{\"count\":6001,\"p50\":14,\"p95\":309,\"p99\":1613}}}\n" source=console
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 6001    88.171843/s
+    checks_succeeded...: 100.00% 6001 out of 6001
+    checks_failed......: 0.00%   0 out of 6001
+
+    ✓ 202
+
+    HTTP
+    http_req_duration..............: avg=11.08ms p(50)=6.54ms p(95)=25.86ms p(99)=84.4ms  max=944.91ms
+      { expected_response:true }...: avg=11.08ms p(50)=6.54ms p(95)=25.86ms p(99)=84.4ms  max=944.91ms
+    http_req_failed................: 0.00%  0 out of 6003
+    http_reqs......................: 6003   88.201228/s
+
+    EXECUTION
+    iteration_duration.............: avg=11.46ms p(50)=6.8ms  p(95)=26.46ms p(99)=86.64ms max=950.53ms
+    iterations.....................: 6001   88.171843/s
+    vus............................: 0      min=0         max=9 
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 2.9 MB 43 kB/s
+    data_sent......................: 2.0 MB 29 kB/s
+
+
+
+TASKS succeeded|18003 

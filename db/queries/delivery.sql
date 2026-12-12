@@ -68,3 +68,11 @@ WHERE status = 'in_flight' AND lease_expires_at < now();
 
 -- name: CountPendingTasks :one
 SELECT count(*) FROM delivery_tasks WHERE status = 'pending';
+
+-- name: DeferEndpointTasks :execrows
+-- Bulk deferral when an endpoint's breaker is open or it is paused: every pending task of
+-- that endpoint due before @until moves past it (spread by jitter), so the claimer stops
+-- picking them up one by one and healthy endpoints keep the worker's full capacity.
+UPDATE delivery_tasks
+SET next_attempt_at = sqlc.arg(until)::timestamptz + make_interval(0, 0, 0, 0, 0, 0, random() * sqlc.arg(jitter_seconds)::float8), updated_at = now()
+WHERE endpoint_id = sqlc.arg(endpoint_id) AND status = 'pending' AND next_attempt_at < sqlc.arg(until)::timestamptz;

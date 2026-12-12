@@ -257,6 +257,11 @@ func TestBreakerOpensAndDefers(t *testing.T) {
 	if n := f.count("SELECT count(*) FROM delivery_tasks WHERE endpoint_id=$1 AND attempt_count=0 AND status='pending'", ep); n != 5 {
 		t.Fatalf("the 5 tasks claimed after the breaker opened must be deferred without an attempt, got %d", n)
 	}
+	// Bulk deferral: every remaining task is pushed past the 30 s cool-off in one UPDATE,
+	// so none is claimed (and re-deferred) again before the breaker can probe.
+	if n := f.count("SELECT count(*) FROM delivery_tasks WHERE endpoint_id=$1 AND status='pending' AND attempt_count=0 AND next_attempt_at > now() + interval '25 seconds'", ep); n != 5 {
+		t.Fatalf("all 5 remaining tasks must be deferred past the cool-off, got %d", n)
+	}
 	if st, _ := brk.State(context.Background(), ep.String()); st != breaker.Open {
 		t.Fatalf("breaker state %s", st)
 	}

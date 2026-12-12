@@ -1,0 +1,40 @@
+NOTICE:  database "hookline_bench_run" does not exist, skipping
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{expected_response:true}
+    ✓ 'p(95)<250' p(95)=72.41ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 34439   344.224641/s
+    checks_succeeded...: 100.00% 34439 out of 34439
+    checks_failed......: 0.00%   0 out of 34439
+
+    ✓ 202
+
+    HTTP
+    http_req_duration..............: avg=24.19ms p(50)=15.14ms p(95)=72.41ms p(99)=166.95ms max=732.74ms
+      { expected_response:true }...: avg=24.19ms p(50)=15.14ms p(95)=72.41ms p(99)=166.95ms max=732.74ms
+    http_req_failed................: 0.00% 0 out of 34439
+    http_reqs......................: 34439 344.224641/s
+
+    EXECUTION
+    dropped_iterations.............: 59    0.589717/s
+    iteration_duration.............: avg=25.09ms p(50)=15.75ms p(95)=74.13ms p(99)=173.75ms max=732.74ms
+    iterations.....................: 34439 344.224641/s
+    vus............................: 24    min=0          max=93 
+    vus_max........................: 111   min=100        max=111
+
+    NETWORK
+    data_received..................: 17 MB 166 kB/s
+    data_sent......................: 12 MB 123 kB/s
+
+
+
+TASKS pending|53522 in_flight|467 succeeded|49328 

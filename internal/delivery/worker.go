@@ -123,6 +123,9 @@ type Worker struct {
 	busy     atomic.Int64
 
 	keyCache sync.Map // endpoint id -> cachedKeys
+
+	bulkMu   sync.Mutex
+	lastBulk map[uuid.UUID]time.Time
 }
 
 type cachedKeys struct {
@@ -150,7 +153,8 @@ func New(cfg Config, pool *pgxpool.Pool, secrets *endpoints.Secrets, limiter rat
 	}
 	return &Worker{cfg: cfg, pool: pool, q: store.New(pool), secrets: secrets, limiter: limiter, breaker: brk,
 		client: client, metrics: metrics, logger: logger.With("worker", cfg.Owner),
-		rnd: mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), 7)), inflight: map[uuid.UUID]int{}}
+		rnd: mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), 7)), inflight: map[uuid.UUID]int{},
+		lastBulk: map[uuid.UUID]time.Time{}}
 }
 
 func (w *Worker) Owner() string { return w.cfg.Owner }
@@ -172,6 +176,9 @@ type result struct {
 	attempt    *store.InsertAttemptParams
 	audits     []audit.Entry
 	disable    bool
+	// bulkUntil, when set, also defers every other pending task of the endpoint (breaker
+	// open or endpoint paused) so they are not claimed and re-deferred one at a time.
+	bulkUntil time.Time
 }
 
 // Run blocks until ctx is cancelled, then drains gracefully.
@@ -393,6 +400,7 @@ func (w *Worker) process(ctx context.Context, j job) result {
 		return base
 	case store.EndpointStatusPaused:
 		base.kind, base.nextAt = "defer", now.Add(w.cfg.PausedDefer)
+		base.bulkUntil = base.nextAt
 		return base
 	}
 	epKey := t.EndpointID.String()
@@ -408,6 +416,7 @@ func (w *Worker) process(ctx context.Context, j job) result {
 	verdict, err := w.breaker.Allow(ctx, epKey)
 	if err == nil && !verdict.Allowed {
 		base.kind, base.nextAt = "defer", now.Add(verdict.Wait+w.jitter(0, time.Second))
+		base.bulkUntil = now.Add(verdict.Wait)
 		return base
 	}
 
@@ -572,6 +581,9 @@ func (w *Worker) writeBatch(ctx context.Context, batch []result) error {
 			switch r.kind {
 			case "defer":
 				n, err = q.DeferTask(ctx, store.DeferTaskParams{NextAttemptAt: r.nextAt, ID: r.taskID, Owner: &w.cfg.Owner})
+				if err == nil && !r.bulkUntil.IsZero() && w.shouldBulkDefer(r.endpointID) {
+					_, err = q.DeferEndpointTasks(ctx, store.DeferEndpointTasksParams{Until: r.bulkUntil, JitterSeconds: 2, EndpointID: r.endpointID})
+				}
 			case "cancel":
 				n, err = q.CancelTask(ctx, store.CancelTaskParams{ID: r.taskID, Owner: &w.cfg.Owner})
 			case "complete":
@@ -607,6 +619,17 @@ func (w *Worker) writeBatch(ctx context.Context, batch []result) error {
 		w.logger.Warn("discarded results for lost leases", "count", lost)
 	}
 	return err
+}
+
+// shouldBulkDefer rate-limits bulk deferral to once per second per endpoint.
+func (w *Worker) shouldBulkDefer(ep uuid.UUID) bool {
+	w.bulkMu.Lock()
+	defer w.bulkMu.Unlock()
+	if time.Since(w.lastBulk[ep]) < time.Second {
+		return false
+	}
+	w.lastBulk[ep] = time.Now()
+	return true
 }
 
 func deref(s *string) string {

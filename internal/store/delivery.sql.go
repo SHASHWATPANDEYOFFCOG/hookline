@@ -137,6 +137,29 @@ func (q *Queries) CountPendingTasks(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const deferEndpointTasks = `-- name: DeferEndpointTasks :execrows
+UPDATE delivery_tasks
+SET next_attempt_at = $1::timestamptz + make_interval(0, 0, 0, 0, 0, 0, random() * $2::float8), updated_at = now()
+WHERE endpoint_id = $3 AND status = 'pending' AND next_attempt_at < $1::timestamptz
+`
+
+type DeferEndpointTasksParams struct {
+	Until         time.Time `json:"until"`
+	JitterSeconds float64   `json:"jitter_seconds"`
+	EndpointID    uuid.UUID `json:"endpoint_id"`
+}
+
+// Bulk deferral when an endpoint's breaker is open or it is paused: every pending task of
+// that endpoint due before @until moves past it (spread by jitter), so the claimer stops
+// picking them up one by one and healthy endpoints keep the worker's full capacity.
+func (q *Queries) DeferEndpointTasks(ctx context.Context, arg DeferEndpointTasksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deferEndpointTasks, arg.Until, arg.JitterSeconds, arg.EndpointID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deferTask = `-- name: DeferTask :execrows
 UPDATE delivery_tasks
 SET status = 'pending', next_attempt_at = $1,

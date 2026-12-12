@@ -1,0 +1,30 @@
+time="2026-12-12T21:02:46+05:30" level=info msg="CHAOS_STATS {\"failing\":{\"received\":13,\"succeeded\":0,\"failed\":13,\"verified\":0,\"bad_signature\":0,\"unverified\":13,\"duplicates\":0,\"lag_ms\":{\"count\":13,\"p50\":739,\"p95\":1170,\"p99\":1342}},\"r1\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":98,\"p99\":969}},\"r2\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":104,\"p99\":941}},\"r3\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":100,\"p99\":947}},\"r4\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":113,\"p99\":981}},\"r5\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":104,\"p99\":989}},\"r6\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":105,\"p99\":1052}},\"r7\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":106,\"p99\":978}},\"r8\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":106,\"p99\":964}},\"r9\":{\"received\":3000,\"succeeded\":3000,\"failed\":0,\"verified\":0,\"bad_signature\":0,\"unverified\":3000,\"duplicates\":0,\"lag_ms\":{\"count\":3000,\"p50\":13,\"p95\":106,\"p99\":1026}}}\n" source=console
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 3000    44.087927/s
+    checks_succeeded...: 100.00% 3000 out of 3000
+    checks_failed......: 0.00%   0 out of 3000
+
+    ✓ 202
+
+    HTTP
+    http_req_duration..............: avg=10.45ms p(50)=4.96ms p(95)=9.3ms  p(99)=71.93ms  max=954.02ms
+      { expected_response:true }...: avg=10.45ms p(50)=4.96ms p(95)=9.3ms  p(99)=71.93ms  max=954.02ms
+    http_req_failed................: 0.00%  0 out of 3002
+    http_reqs......................: 3002   44.117319/s
+
+    EXECUTION
+    iteration_duration.............: avg=11.15ms p(50)=5.25ms p(95)=9.86ms p(99)=102.76ms max=958.51ms
+    iterations.....................: 3000   44.087927/s
+    vus............................: 0      min=0         max=21
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 1.5 MB 21 kB/s
+    data_sent......................: 998 kB 15 kB/s
+
+
+
+TASKS pending|3000 succeeded|27000 
