@@ -62,7 +62,7 @@ type client struct {
 
 func (e *env) client() *client {
 	jar, _ := cookiejar.New(nil)
-	return &client{e: e, hc: &http.Client{Jar: jar}}
+	return &client{e: e, hc: &http.Client{Jar: jar, Transport: contractTransport{t: e.t, base: http.DefaultTransport}}}
 }
 
 type resp struct {

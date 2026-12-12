@@ -1,0 +1,922 @@
+openapi: 3.0.3
+info:
+  title: Hookline API
+  version: 1.0.0
+  description: |
+    Reliable, multi-tenant webhook delivery. Publish an event once; Hookline stores it, fans it
+    out to every subscribed endpoint, signs each request (Standard Webhooks), retries with
+    jittered backoff, protects struggling receivers and records every attempt.
+
+    **Authentication.** `Authorization: Bearer <token>` where the token is either a dashboard
+    access JWT (15 minutes, from login/refresh) or a tenant API key `hl_live_<prefix>_<secret>`.
+    Dashboard users are authorised by role (owner > admin > developer > viewer); API keys by scope.
+
+    **Errors** are RFC 9457 `application/problem+json` with stable `type` URIs.
+    **Pagination** is keyset-based: pass `next_cursor` back as `cursor`. There is no `OFFSET`.
+    **Versioning:** breaking changes go to `/v2`; additive fields may appear in `/v1`.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearer: []
+tags:
+  - name: auth
+  - name: admin
+  - name: configuration
+  - name: messages
+  - name: operations
+paths:
+  /healthz:
+    get:
+      tags: [operations]
+      summary: Liveness
+      security: []
+      responses:
+        "200": { description: Alive, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+  /readyz:
+    get:
+      tags: [operations]
+      summary: Readiness (PostgreSQL and Redis)
+      security: []
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { $ref: "#/components/schemas/Readiness" } } } }
+        "503": { description: Not ready, content: { application/json: { schema: { $ref: "#/components/schemas/Readiness" } } } }
+
+  /v1/auth/signup:
+    post:
+      tags: [auth]
+      summary: Create an account and its tenant (rate limited per IP)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, tenant_name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 256 }
+                tenant_name: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "201": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Log in (rate limited per IP and per email)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+                tenant_id: { type: string, format: uuid }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/refresh:
+    post:
+      tags: [auth]
+      summary: Rotate the refresh token (HttpOnly cookie) and get a new access token
+      description: Requires the `hl_refresh` cookie and the `X-CSRF-Token` header matching the `hl_csrf` cookie. Reusing a revoked refresh token revokes its whole family.
+      security: []
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Revoke the refresh-token family and clear cookies
+      security: []
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Logged out }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/auth/switch-tenant:
+    post:
+      tags: [auth]
+      summary: Start a session in another tenant you belong to
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tenant_id]
+              properties: { tenant_id: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/me:
+    get:
+      tags: [auth]
+      summary: Current user, current tenant and role, and all memberships
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/api-keys:
+    get:
+      tags: [admin]
+      summary: List API keys (admin)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ApiKeyPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [admin]
+      summary: Create an API key; the secret is returned exactly once (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, scopes]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 200 }
+                scopes:
+                  type: array
+                  minItems: 1
+                  items: { type: string, enum: ["messages:write", "messages:read", "config:read", "config:write"] }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ApiKey" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/api-keys/{id}:
+    delete:
+      tags: [admin]
+      summary: Revoke an API key (admin)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/members:
+    get:
+      tags: [admin]
+      summary: List members (owner)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MemberPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [admin]
+      summary: Add an existing Hookline account as a member (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role]
+              properties:
+                email: { type: string }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "201": { description: Added, content: { application/json: { schema: { $ref: "#/components/schemas/Member" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/members/{user_id}:
+    parameters: [{ name: user_id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [admin]
+      summary: Change a member's role (owner; the last owner cannot be demoted)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties: { role: { $ref: "#/components/schemas/Role" } }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [user_id, role]
+                properties: { user_id: { type: string, format: uuid }, role: { $ref: "#/components/schemas/Role" } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [admin]
+      summary: Remove a member (owner; the last owner cannot be removed)
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/event-types:
+    get:
+      tags: [configuration]
+      summary: List event types (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EventTypePage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [configuration]
+      summary: Define an event type (developer)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, pattern: "^[a-zA-Z0-9_.-]{1,100}$" }
+                description: { type: string, maxLength: 500, nullable: true }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/EventType" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/event-types/{id}:
+    patch:
+      tags: [configuration]
+      summary: Archive or unarchive an event type (developer)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [archived], properties: { archived: { type: boolean } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/EventType" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/apps:
+    get:
+      tags: [configuration]
+      summary: List applications with endpoint counts and 24 h success rate (viewer)
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AppPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [configuration]
+      summary: Create an application (developer)
+      requestBody: { $ref: "#/components/requestBodies/AppInput" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/App" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}:
+    parameters: [{ $ref: "#/components/parameters/AppId" }]
+    get:
+      tags: [configuration]
+      summary: Read an application (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/App" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [configuration]
+      summary: Update an application (developer)
+      requestBody: { $ref: "#/components/requestBodies/AppInput" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/App" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [configuration]
+      summary: Delete an application and its endpoints (developer)
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/apps/{app_id}/endpoints:
+    parameters: [{ $ref: "#/components/parameters/AppId" }]
+    get:
+      tags: [configuration]
+      summary: List endpoints (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EndpointPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [configuration]
+      summary: Create an endpoint; the URL is validated and SSRF-checked (developer)
+      requestBody: { $ref: "#/components/requestBodies/EndpointInput" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    get:
+      tags: [configuration]
+      summary: Read an endpoint (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    patch:
+      tags: [configuration]
+      summary: Update an endpoint; `event_type_filter` null or [] means all events (developer)
+      requestBody: { $ref: "#/components/requestBodies/EndpointInput" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [configuration]
+      summary: Delete an endpoint (developer)
+      responses:
+        "204": { description: Deleted }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/rotate-secret:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    post:
+      tags: [configuration]
+      summary: New signing secret; the previous one keeps signing for 24 h (admin)
+      responses:
+        "200":
+          description: Rotated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [secret, previous_secret_expires_at]
+                properties:
+                  secret: { type: string, pattern: "^whsec_" }
+                  previous_secret_expires_at: { type: string, format: date-time }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/secret:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    get:
+      tags: [configuration]
+      summary: Reveal the current signing secret (admin, audited)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [secret, created_at, previous]
+                properties:
+                  secret: { type: string, pattern: "^whsec_" }
+                  created_at: { type: string, format: date-time }
+                  previous:
+                    type: array
+                    nullable: true
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        created_at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time, nullable: true }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/pause:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    post:
+      tags: [configuration]
+      summary: Pause deliveries; tasks are kept and deferred (developer)
+      responses:
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/resume:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    post:
+      tags: [configuration]
+      summary: Resume a paused or disabled endpoint (developer)
+      responses:
+        "200": { description: Resumed, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/test:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    post:
+      tags: [configuration]
+      summary: Send a hookline.test event to this endpoint only (developer)
+      responses:
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message_id, task_id, created_at]
+                properties:
+                  message_id: { type: string, format: uuid }
+                  task_id: { type: string, format: uuid }
+                  created_at: { type: string, format: date-time }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/stats:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    get:
+      tags: [operations]
+      summary: Success rate, latency percentiles, breaker state, task counts and time series (viewer)
+      parameters:
+        - { name: window, in: query, schema: { type: string, enum: ["1h", "24h", "7d"], default: "24h" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EndpointStats" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/replay:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    post:
+      tags: [operations]
+      summary: Replay tasks in a time range by status (developer)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [since, until, statuses]
+              properties:
+                since: { type: string, format: date-time }
+                until: { type: string, format: date-time }
+                statuses: { type: array, minItems: 1, items: { type: string, enum: [dead, succeeded, cancelled] } }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/ReplayJob" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/apps/{app_id}/endpoints/{ep_id}/replay/preview:
+    parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
+    get:
+      tags: [operations]
+      summary: Count the tasks a replay would copy (viewer)
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: until, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: statuses, in: query, required: true, description: Comma-separated, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: false, required: [count], properties: { count: { type: integer } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+  /v1/apps/{app_id}/messages:
+    parameters: [{ $ref: "#/components/parameters/AppId" }]
+    post:
+      tags: [messages]
+      summary: Publish an event (developer role or scope messages:write)
+      description: |
+        Same `Idempotency-Key` + same body → original response with 200 and `Idempotent-Replayed: true`.
+        Same key + different body → 422. Payload over 256 KB → 413. Unknown event type → 422.
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [event_type, payload]
+              properties:
+                event_type: { type: string, example: invoice.paid }
+                payload: { description: Any JSON value except null (max 256 KB) }
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/PublishResult" } } } }
+        "200":
+          description: Idempotent replay of the original response
+          headers: { Idempotent-Replayed: { schema: { type: string, enum: ["true"] } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/PublishResult" } } }
+        default: { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [messages]
+      summary: Search an application's messages (viewer or messages:read)
+      parameters:
+        - { name: event_type, in: query, schema: { type: string } }
+        - { name: after, in: query, schema: { type: string, format: date-time } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MessagePage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages:
+    get:
+      tags: [messages]
+      summary: Search messages across the tenant (viewer or messages:read)
+      parameters:
+        - { name: app_id, in: query, schema: { type: string, format: uuid } }
+        - { name: event_type, in: query, schema: { type: string } }
+        - { name: after, in: query, schema: { type: string, format: date-time } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MessagePage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{msg_id}:
+    parameters: [{ $ref: "#/components/parameters/MsgId" }]
+    get:
+      tags: [messages]
+      summary: A message with its delivery tasks across endpoints (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MessageDetail" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{msg_id}/attempts:
+    parameters: [{ $ref: "#/components/parameters/MsgId" }]
+    get:
+      tags: [messages]
+      summary: Every attempt for a message (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AttemptPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/endpoints/{ep_id}/attempts:
+    parameters: [{ $ref: "#/components/parameters/EpId" }]
+    get:
+      tags: [messages]
+      summary: Endpoint attempt log (viewer)
+      parameters:
+        - { name: outcome, in: query, schema: { $ref: "#/components/schemas/Outcome" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AttemptPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/replay-jobs/{id}:
+    get:
+      tags: [operations]
+      summary: Replay progress (viewer)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReplayJob" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/audit-log:
+    get:
+      tags: [admin]
+      summary: Tenant audit log (admin)
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AuditPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/overview:
+    get:
+      tags: [operations]
+      summary: Tenant health for the Overview screen (viewer)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Overview" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Dashboard JWT or API key `hl_live_<prefix>_<secret>`
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    AppId: { name: app_id, in: path, required: true, schema: { type: string, format: uuid } }
+    EpId: { name: ep_id, in: path, required: true, schema: { type: string, format: uuid } }
+    MsgId: { name: msg_id, in: path, required: true, schema: { type: string, format: uuid } }
+    Cursor: { name: cursor, in: query, schema: { type: string }, description: Opaque keyset cursor from next_cursor }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+  requestBodies:
+    AppInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              name: { type: string, minLength: 1, maxLength: 200 }
+              external_uid: { type: string, minLength: 1, maxLength: 200, nullable: true }
+    EndpointInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              url: { type: string, format: uri, maxLength: 2048 }
+              description: { type: string, maxLength: 500, nullable: true }
+              event_type_filter: { type: array, items: { type: string }, nullable: true, maxItems: 100 }
+              rate_limit_per_sec: { type: integer, minimum: 1, maximum: 1000 }
+  responses:
+    Problem:
+      description: RFC 9457 problem details
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Session:
+      description: Session started. Sets the HttpOnly `hl_refresh` cookie and the `hl_csrf` cookie.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Session" }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri, example: "https://hookline.dev/errors/idempotency-conflict" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        request_id: { type: string }
+        errors: { type: object, additionalProperties: { type: string } }
+    Status:
+      type: object
+      properties: { status: { type: string } }
+    Readiness:
+      type: object
+      additionalProperties: false
+      required: [status, checks]
+      properties:
+        status: { type: string, enum: [ready, not_ready] }
+        checks:
+          type: object
+          properties:
+            postgres: { type: string, enum: [ok, unavailable] }
+            redis: { type: string, enum: [ok, degraded, not_configured] }
+    Role: { type: string, enum: [owner, admin, developer, viewer] }
+    Outcome:
+      type: string
+      enum: [success, http_4xx, http_5xx, timeout, connection_error, dns_error, tls_error, ssrf_blocked]
+    TaskStatus: { type: string, enum: [pending, in_flight, succeeded, dead, cancelled] }
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email]
+      properties: { id: { type: string, format: uuid }, email: { type: string } }
+    TenantRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, role]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, role: { $ref: "#/components/schemas/Role" } }
+    Session:
+      type: object
+      additionalProperties: false
+      required: [access_token, expires_at, user, tenant]
+      properties:
+        access_token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/User" }
+        tenant: { $ref: "#/components/schemas/TenantRef" }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user, tenant_id, role, tenants]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        tenant_id: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/Role" }
+        tenants: { type: array, items: { $ref: "#/components/schemas/TenantRef" } }
+    ApiKey:
+      type: object
+      additionalProperties: false
+      required: [id, name, prefix, scopes, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        prefix: { type: string, example: hl_live_3f9a12bc }
+        scopes: { type: array, items: { type: string } }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        key: { type: string, description: Full key; present only in the create response }
+    ApiKeyPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/ApiKey" } }, next_cursor: { type: string } } }
+    Member:
+      type: object
+      additionalProperties: false
+      required: [user_id, email, role, created_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        created_at: { type: string, format: date-time }
+    MemberPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Member" } }, next_cursor: { type: string } } }
+    EventType:
+      type: object
+      additionalProperties: false
+      required: [id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        archived_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+    EventTypePage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/EventType" } }, next_cursor: { type: string } } }
+    App:
+      type: object
+      additionalProperties: false
+      required: [id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        external_uid: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        endpoint_count: { type: integer }
+        attempts_24h: { type: integer }
+        success_rate_24h: { type: number, nullable: true, minimum: 0, maximum: 1 }
+        last_message_at: { type: string, format: date-time, nullable: true }
+    AppPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/App" } }, next_cursor: { type: string } } }
+    Endpoint:
+      type: object
+      additionalProperties: false
+      required: [id, application_id, url, rate_limit_per_sec, status, breaker_state, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        application_id: { type: string, format: uuid }
+        url: { type: string }
+        description: { type: string, nullable: true }
+        event_type_filter: { type: array, items: { type: string }, nullable: true, description: null = all event types }
+        rate_limit_per_sec: { type: integer }
+        status: { type: string, enum: [active, paused, disabled] }
+        disabled_reason: { type: string, nullable: true }
+        failing_since: { type: string, format: date-time, nullable: true }
+        breaker_state: { type: string, enum: [closed, open, half_open, unknown] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    EndpointPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Endpoint" } }, next_cursor: { type: string } } }
+    PublishResult:
+      type: object
+      additionalProperties: false
+      required: [id, event_type, tasks_created, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        event_type: { type: string }
+        tasks_created: { type: integer }
+        created_at: { type: string, format: date-time }
+    Message:
+      type: object
+      additionalProperties: false
+      required: [id, application_id, event_type, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        application_id: { type: string, format: uuid }
+        event_type: { type: string }
+        payload: {}
+        created_at: { type: string, format: date-time }
+    MessagePage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Message" } }, next_cursor: { type: string } } }
+    Task:
+      type: object
+      additionalProperties: false
+      required: [id, endpoint_id, endpoint_url, endpoint_status, status, attempt_count, next_attempt_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        endpoint_id: { type: string, format: uuid }
+        endpoint_url: { type: string }
+        endpoint_status: { type: string, enum: [active, paused, disabled] }
+        status: { $ref: "#/components/schemas/TaskStatus" }
+        attempt_count: { type: integer }
+        next_attempt_at: { type: string, format: date-time }
+        last_outcome: { allOf: [{ $ref: "#/components/schemas/Outcome" }], nullable: true }
+        last_status_code: { type: integer, nullable: true }
+        replay_of: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    MessageDetail:
+      type: object
+      additionalProperties: false
+      required: [id, application_id, event_type, payload, created_at, webhook_id, tasks]
+      properties:
+        id: { type: string, format: uuid }
+        application_id: { type: string, format: uuid }
+        event_type: { type: string }
+        payload: {}
+        created_at: { type: string, format: date-time }
+        webhook_id: { type: string, description: Value sent as the webhook-id header on every attempt }
+        tasks: { type: array, items: { $ref: "#/components/schemas/Task" } }
+    Attempt:
+      type: object
+      additionalProperties: false
+      required: [id, task_id, endpoint_id, attempt_no, started_at, outcome]
+      properties:
+        id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        endpoint_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        attempt_no: { type: integer }
+        started_at: { type: string, format: date-time }
+        duration_ms: { type: integer, nullable: true }
+        outcome: { $ref: "#/components/schemas/Outcome" }
+        status_code: { type: integer, nullable: true }
+        response_snippet: { type: string, nullable: true, maxLength: 2048 }
+        error_detail: { type: string, nullable: true }
+        request_headers: { type: object, nullable: true, additionalProperties: { type: string } }
+    AttemptPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Attempt" } }, next_cursor: { type: string } } }
+    ReplayJob:
+      type: object
+      additionalProperties: false
+      required: [id, endpoint_id, since, until, statuses, state, tasks_created, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        endpoint_id: { type: string, format: uuid }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+        statuses: { type: array, items: { $ref: "#/components/schemas/TaskStatus" } }
+        state: { type: string, enum: [queued, running, completed, failed] }
+        tasks_created: { type: integer }
+        error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      required: [id, actor_type, action, metadata, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        actor_type: { type: string, enum: [user, api_key, system] }
+        actor_id: { type: string, format: uuid, nullable: true }
+        actor_email: { type: string, nullable: true }
+        action: { type: string }
+        target_type: { type: string, nullable: true }
+        target_id: { type: string, format: uuid, nullable: true }
+        metadata: { type: object }
+        created_at: { type: string, format: date-time }
+    AuditPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }, next_cursor: { type: string } } }
+    Period:
+      type: object
+      additionalProperties: false
+      required: [messages, attempts, successes, success_rate, lag_p95_ms]
+      properties:
+        messages: { type: integer }
+        attempts: { type: integer }
+        successes: { type: integer }
+        success_rate: { type: number, nullable: true }
+        lag_p95_ms: { type: number, nullable: true }
+    Overview:
+      type: object
+      additionalProperties: false
+      required: [window, current, previous, pending_tasks, open_breakers, outcome_series, needs_attention, generated_at]
+      properties:
+        window: { type: string }
+        current: { $ref: "#/components/schemas/Period" }
+        previous: { $ref: "#/components/schemas/Period" }
+        pending_tasks: { type: integer }
+        open_breakers: { type: integer, nullable: true, description: null when breaker state is unavailable (no Redis) }
+        generated_at: { type: string, format: date-time }
+        outcome_series:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [bucket, outcome, count]
+            properties:
+              bucket: { type: string, format: date-time }
+              outcome: { $ref: "#/components/schemas/Outcome" }
+              count: { type: integer }
+        needs_attention:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [endpoint_id, application_id, application_name, url, status]
+            properties:
+              endpoint_id: { type: string, format: uuid }
+              application_id: { type: string, format: uuid }
+              application_name: { type: string }
+              url: { type: string }
+              status: { type: string, enum: [active, paused, disabled] }
+              reason: { type: string, nullable: true }
+              failing_since: { type: string, format: date-time, nullable: true }
+    EndpointStats:
+      type: object
+      additionalProperties: false
+      required: [window, attempts, successes, success_rate, latency_ms, breaker_state, tasks, series, events]
+      properties:
+        window: { type: string, enum: ["1h", "24h", "7d"] }
+        attempts: { type: integer }
+        successes: { type: integer }
+        success_rate: { type: number, nullable: true }
+        latency_ms:
+          type: object
+          additionalProperties: false
+          required: [p50, p95, p99]
+          properties: { p50: { type: number }, p95: { type: number }, p99: { type: number } }
+        breaker_state: { type: string, enum: [closed, open, half_open, unknown] }
+        tasks:
+          type: object
+          additionalProperties: false
+          required: [pending, in_flight, dead]
+          properties: { pending: { type: integer }, in_flight: { type: integer }, dead: { type: integer } }
+        series:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [bucket, attempts, successes, p95_ms]
+            properties:
+              bucket: { type: string, format: date-time }
+              attempts: { type: integer }
+              successes: { type: integer }
+              p95_ms: { type: number }
+        events:
+          type: array
+          nullable: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [action, created_at]
+            properties: { action: { type: string }, created_at: { type: string, format: date-time } }
