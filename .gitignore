@@ -1,0 +1,34 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# go
+/bin/
+*.exe
+*.test
+*.out
+coverage.*
+
+# node / next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.pnpm-store/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+sdk/verify-ts/dist/
+
+# local tooling / editors
+.qodo/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log
+/tmp/
