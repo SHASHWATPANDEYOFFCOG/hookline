@@ -1,0 +1,25 @@
+name: loadtest
+on:
+  workflow_dispatch:
+    inputs:
+      scenario: { description: "ingest | e2e | failure", default: e2e }
+      workers: { description: worker replicas, default: "1" }
+permissions: { contents: read }
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: hookline, POSTGRES_DB: hookline }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hookline" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: grafana/setup-k6-action@v1
+      - run: sudo apt-get install -y postgresql-client && CGO_ENABLED=0 go build -o bin/ ./cmd/...
+      - run: scripts/bench.sh ${{ inputs.scenario }} ${{ inputs.workers }} 100 60s 3 | tee k6-summary.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: k6-summary, path: k6-summary.txt }

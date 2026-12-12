@@ -1,0 +1,128 @@
+name: ci
+on: [push, pull_request]
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@v8
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - run: go test -race -count=1 ./...
+      - run: cd sdk/verify-go && go test -race ./...
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: hookline, POSTGRES_DB: hookline }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hookline" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:8
+        ports: ["6379:6379"]
+    env:
+      TEST_DATABASE_URL: postgres://hookline:hookline@localhost:5432/postgres?sslmode=disable
+      TEST_REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test -race -count=1 -tags=integration -p 1 ./...
+      - name: coverage (core packages, all suites)
+        run: |
+          go test -count=1 -tags=integration -p 1 -coverprofile=coverage.out \
+            -coverpkg=./internal/delivery,./internal/ratelimit,./internal/breaker,./internal/signing,./internal/ssrf,./internal/messages ./internal/...
+          go tool cover -func=coverage.out | tail -1
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx -y @redocly/cli@latest lint docs/api/openapi.yaml --skip-rule operation-4xx-response --skip-rule security-defined
+      # The kin-openapi contract tests run inside the integration job (TestMain enforces 100% operation coverage).
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --prod --audit-level high
+      - run: cd ../../sdk/verify-ts && node --test "test/*.test.ts"
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [go, web]
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: hookline, POSTGRES_DB: hookline_e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hookline" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: CGO_ENABLED=0 go build -o bin/ ./cmd/...
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
+      - run: sudo apt-get install -y postgresql-client
+      - working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm build
+          pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: playwright, path: "apps/web/playwright-report\napps/web/e2e/screenshots" }
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: aquasecurity/trivy-action@0.33.1
+        with: { scan-type: fs, severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
+  images:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [go, integration, web, e2e, security]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    strategy:
+      matrix: { bin: [api, worker, janitor, chaos-receiver, web] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/hookline-${{ matrix.bin }}
+          tags: |
+            type=sha
+            type=semver,pattern={{version}}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.bin == 'web' && 'deploy/docker/web.Dockerfile' || 'deploy/docker/go.Dockerfile' }}
+          build-args: BIN=${{ matrix.bin }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+      - uses: aquasecurity/trivy-action@0.33.1
+        with: { image-ref: "ghcr.io/${{ github.repository_owner }}/hookline-${{ matrix.bin }}:${{ steps.meta.outputs.version }}", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }

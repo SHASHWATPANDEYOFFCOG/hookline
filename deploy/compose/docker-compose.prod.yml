@@ -1,0 +1,51 @@
+# Production on one VM behind Caddy. Secrets come from .env (never committed).
+# Migrations run as a one-off: docker compose -f docker-compose.prod.yml run --rm migrate
+name: hookline
+x-go-env: &goenv
+  HOOKLINE_ENV: production
+  DATABASE_URL: ${DATABASE_URL}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SIGNING_KEY: ${JWT_SIGNING_KEY}
+  MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY}
+  COOKIE_SECURE: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+  METRICS_ADDR: ":9090"
+x-img: &img
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { HOOKLINE_DOMAIN: "${HOOKLINE_DOMAIN}", BASIC_AUTH_HASH: "${BASIC_AUTH_HASH}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data]
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: hookline }
+    volumes: [pgdata:/var/lib/postgresql, ./backups:/backups]
+  redis: { image: "redis:8", restart: unless-stopped }
+  migrate: { <<: *img, image: "ghcr.io/${GHCR_OWNER}/hookline-api:${TAG}", command: ["migrate"], environment: *goenv, restart: "no", profiles: [ops] }
+  api: { <<: *img, image: "ghcr.io/${GHCR_OWNER}/hookline-api:${TAG}", environment: *goenv, deploy: { replicas: 2 } }
+  worker: { <<: *img, image: "ghcr.io/${GHCR_OWNER}/hookline-worker:${TAG}", environment: *goenv, deploy: { replicas: 2 }, stop_grace_period: 30s }
+  janitor: { <<: *img, image: "ghcr.io/${GHCR_OWNER}/hookline-janitor:${TAG}", environment: *goenv }
+  chaos-receiver: { <<: *img, image: "ghcr.io/${GHCR_OWNER}/hookline-chaos-receiver:${TAG}" }
+  web: { <<: *img, image: "ghcr.io/${GHCR_OWNER}/hookline-web:${TAG}", tmpfs: [/tmp] }
+  otel-collector: { image: "otel/opentelemetry-collector-contrib:latest", restart: unless-stopped, command: ["--config=/etc/otel.yaml"], volumes: ["../observability/otel-collector.yaml:/etc/otel.yaml:ro"] }
+  jaeger: { image: "jaegertracing/jaeger:latest", restart: unless-stopped }
+  prometheus: { image: "prom/prometheus:latest", restart: unless-stopped, volumes: ["../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro"] }
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment: { GF_SERVER_ROOT_URL: "https://grafana.${HOOKLINE_DOMAIN}" }
+    volumes: ["../observability/grafana/provisioning:/etc/grafana/provisioning:ro", "../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro"]
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [./backups:/backups]
+    # Nightly pg_dump at 02:30 with 7-day rotation.
+    entrypoint: ["/bin/sh", "-c", "while true; do sleep $$(( (86400 + 9000 - $$(date +%s) % 86400) % 86400 )); pg_dump -h postgres -U hookline -Fc hookline > /backups/hookline-$$(date +%F).dump && find /backups -name '*.dump' -mtime +7 -delete; done"]
+volumes: { pgdata: {}, caddy_data: {} }

@@ -1,0 +1,9 @@
+version: "2"
+linters:
+  default: standard
+  enable: [bodyclose, errorlint, gosec, misspell, noctx, rowserrcheck, sqlclosecheck, unconvert]
+  settings:
+    gosec:
+      excludes: [G115] # int conversions are bounds-checked at the config boundary
+  exclusions:
+    paths: [internal/store]

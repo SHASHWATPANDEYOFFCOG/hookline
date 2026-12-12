@@ -1,0 +1,69 @@
+# Local stack: `make up`. Uses development settings (http + loopback receivers allowed).
+name: hookline
+x-go-env: &goenv
+  HOOKLINE_ENV: development
+  DATABASE_URL: postgres://hookline:hookline@postgres:5432/hookline?sslmode=disable
+  REDIS_URL: redis://redis:6379/0
+  JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:-ZGV2LWp3dC1zaWduaW5nLWtleS1ub3QtZm9yLXByb2R1Y3Rpb24=}
+  MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY:-ZGV2LW1hc3Rlci1rZXktbm90LWZvci1wcm9kdWN0aW9uIQ==}
+  ALLOW_HTTP_ENDPOINTS: "true"
+  SSRF_ALLOW_PRIVATE: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+  METRICS_ADDR: ":9090"
+services:
+  postgres:
+    image: postgres:18
+    environment: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: hookline, POSTGRES_DB: hookline }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U hookline"], interval: 2s, retries: 30 }
+  redis:
+    image: redis:8
+    ports: ["6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, retries: 30 }
+  migrate:
+    build: { context: ../.., dockerfile: deploy/docker/go.Dockerfile, args: { BIN: api } }
+    command: ["migrate"]
+    environment: *goenv
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    build: { context: ../.., dockerfile: deploy/docker/go.Dockerfile, args: { BIN: api } }
+    environment: *goenv
+    ports: ["8080:8080"]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+  worker:
+    build: { context: ../.., dockerfile: deploy/docker/go.Dockerfile, args: { BIN: worker } }
+    environment: *goenv
+    deploy: { replicas: 2 }
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  janitor:
+    build: { context: ../.., dockerfile: deploy/docker/go.Dockerfile, args: { BIN: janitor } }
+    environment: *goenv
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  chaos-receiver:
+    build: { context: ../.., dockerfile: deploy/docker/go.Dockerfile, args: { BIN: chaos-receiver } }
+    ports: ["9000:9000"]
+  web:
+    build: { context: ../.., dockerfile: deploy/docker/web.Dockerfile }
+    ports: ["3000:3000"]
+    depends_on: [api]
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel.yaml"]
+    volumes: [../observability/otel-collector.yaml:/etc/otel.yaml:ro]
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports: ["16686:16686"]
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: [../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["9091:9090"]
+  grafana:
+    image: grafana/grafana:latest
+    environment: { GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer }
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3001:3000"]
+volumes:
+  pgdata:

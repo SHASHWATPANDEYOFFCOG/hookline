@@ -1,0 +1,24 @@
+name: release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: read }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy to the VM (migrations first, then rolling restart)
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /opt/hookline/deploy/compose
+            export TAG="${GITHUB_REF_NAME#v}"
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml run --rm migrate
+            docker compose -f docker-compose.prod.yml up -d
+            for i in $(seq 1 30); do curl -fsS "https://${{ secrets.HOOKLINE_DOMAIN }}/readyz" && exit 0; sleep 2; done
+            echo "readyz did not pass" && exit 1
