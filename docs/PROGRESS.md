@@ -27,7 +27,7 @@ Go 1.27.5 · PostgreSQL 18.7 (portable, port 5432) · MinGW-w64 GCC 16.2 for `-r
 ## PHASE 0 — ENVIRONMENT & REPOSITORY SETUP (10/13)
 - [x] Inspect repository — empty folder; no prior implementation (UPGRADE_AUDIT.md).
 - [x] Verify original project specification — `docs/PROMPT.md` verbatim.
-- [x] Initialize Git — `main`, 20 Conventional Commits.
+- [x] Initialize Git — `main`, Conventional Commits (`git log --oneline`).
 - [x] Configure project directory structure — matches spec.
 - [x] Install Go — 1.27.5.
 - [x] Install Node.js dependencies — `pnpm install --frozen-lockfile` clean.
