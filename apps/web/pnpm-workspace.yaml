@@ -1,0 +1,5 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  # Scalar renders with Vue 3; vue-demi's postinstall only matters for Vue 2.
+  vue-demi: false

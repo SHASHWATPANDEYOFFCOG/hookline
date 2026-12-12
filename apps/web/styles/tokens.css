@@ -1,0 +1,136 @@
+/*
+ * Hookline design tokens — the single source for colour, type, spacing, radii, shadows,
+ * motion and z-index. Components use these through Tailwind utilities generated from
+ * @theme; arbitrary values are not used in components. lib/tokens.ts mirrors the few
+ * values JavaScript needs (charts). Direction: "neo-industrial" operations console —
+ * graphite surfaces, one restrained electric-blue accent, status colours reserved for status.
+ */
+@theme {
+  /* Type: one UI sans, one mono; console density (14 px base). */
+  --font-sans: var(--font-geist-sans), Inter, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "JetBrains Mono", ui-monospace, monospace;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-md: 16px;
+  --text-md--line-height: 24px;
+  --text-lg: 20px;
+  --text-lg--line-height: 28px;
+  --text-xl: 24px;
+  --text-xl--line-height: 32px;
+
+  /* 4 px spacing grid: p-1 = 4px, p-2 = 8px ... */
+  --spacing: 4px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.12);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.18), 0 2px 4px -2px rgb(0 0 0 / 0.12);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.35);
+
+  /* Motion: only for state change, 120-240 ms ease-out; disabled under reduced motion. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+
+  /* Semantic colours (switch per theme below). */
+  --color-canvas: var(--hl-canvas);
+  --color-surface: var(--hl-surface);
+  --color-surface-2: var(--hl-surface-2);
+  --color-surface-3: var(--hl-surface-3);
+  --color-line: var(--hl-line);
+  --color-line-strong: var(--hl-line-strong);
+  --color-fg: var(--hl-fg);
+  --color-fg-muted: var(--hl-fg-muted);
+  --color-fg-subtle: var(--hl-fg-subtle);
+  --color-accent: var(--hl-accent);
+  --color-accent-fg: var(--hl-accent-fg);
+  --color-accent-text: var(--hl-accent-text);
+  --color-accent-soft: var(--hl-accent-soft);
+  --color-focus: var(--hl-focus);
+
+  /* Status colours carry fixed meaning and are never used decoratively. */
+  --color-success: var(--hl-success);
+  --color-success-soft: var(--hl-success-soft);
+  --color-retrying: var(--hl-retrying);
+  --color-retrying-soft: var(--hl-retrying-soft);
+  --color-failing: var(--hl-failing);
+  --color-failing-soft: var(--hl-failing-soft);
+  --color-disabled: var(--hl-disabled);
+  --color-disabled-soft: var(--hl-disabled-soft);
+  --color-paused: var(--hl-paused);
+  --color-paused-soft: var(--hl-paused-soft);
+}
+
+/* z-index scale */
+:root {
+  --z-sticky: 10;
+  --z-sidebar: 20;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+}
+
+/* Dark (default): graphite. Contrast ratios checked for WCAG AA on surface. */
+:root,
+.dark {
+  color-scheme: dark;
+  --hl-canvas: #0b0d10;
+  --hl-surface: #12151a;
+  --hl-surface-2: #181c22;
+  --hl-surface-3: #20252d;
+  --hl-line: #262b33;
+  --hl-line-strong: #353c47;
+  --hl-fg: #e6e9ee;
+  --hl-fg-muted: #a3abb8;
+  --hl-fg-subtle: #8a93a1;
+  --hl-accent: #2563eb; /* white text 5.2:1 */
+  --hl-accent-fg: #ffffff;
+  --hl-accent-text: #60a5fa; /* links on graphite, 7:1 */
+  --hl-accent-soft: rgb(59 130 246 / 0.14);
+  --hl-focus: #60a5fa;
+  --hl-success: #34d399;
+  --hl-success-soft: rgb(52 211 153 / 0.12);
+  --hl-retrying: #fbbf24;
+  --hl-retrying-soft: rgb(251 191 36 / 0.12);
+  --hl-failing: #f87171;
+  --hl-failing-soft: rgb(248 113 113 / 0.12);
+  --hl-disabled: #9ca3af;
+  --hl-disabled-soft: rgb(156 163 175 / 0.12);
+  --hl-paused: #38bdf8;
+  --hl-paused-soft: rgb(56 189 248 / 0.12);
+}
+
+.light {
+  color-scheme: light;
+  --hl-canvas: #f4f5f7;
+  --hl-surface: #ffffff;
+  --hl-surface-2: #f8f9fa;
+  --hl-surface-3: #eef0f3;
+  --hl-line: #e2e5ea;
+  --hl-line-strong: #cdd2d9;
+  --hl-fg: #111418;
+  --hl-fg-muted: #4b5563;
+  --hl-fg-subtle: #5f6876;
+  --hl-accent: #1d4ed8;
+  --hl-accent-fg: #ffffff;
+  --hl-accent-text: #1d4ed8;
+  --hl-accent-soft: rgb(29 78 216 / 0.08);
+  --hl-focus: #2563eb;
+  --hl-success: #047857;
+  --hl-success-soft: rgb(4 120 87 / 0.08);
+  --hl-retrying: #b45309;
+  --hl-retrying-soft: rgb(180 83 9 / 0.08);
+  --hl-failing: #b91c1c;
+  --hl-failing-soft: rgb(185 28 28 / 0.08);
+  --hl-disabled: #52525b;
+  --hl-disabled-soft: rgb(82 82 91 / 0.08);
+  --hl-paused: #0369a1;
+  --hl-paused-soft: rgb(3 105 161 / 0.08);
+}
