@@ -176,6 +176,19 @@ test("command palette: Ctrl+K jumps to a page, an application and a message id",
   await expect(page.getByRole("heading", { name: "invoice.paid" })).toBeVisible();
 });
 
+test("export messages as CSV (owner, current filters)", async () => {
+  await page.goto("/messages");
+  await page.getByRole("button", { name: "Export" }).click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "CSV" }).click()]);
+  expect(dl.suggestedFilename()).toMatch(/^hookline-messages-.*\.csv$/);
+  const fs = await import("node:fs");
+  const text = fs.readFileSync((await dl.path())!, "utf8");
+  const lines = text.trim().split("\n");
+  expect(lines[0]).toBe("id,application_id,event_type,created_at,payload");
+  expect(lines.length).toBeGreaterThanOrEqual(2);
+  expect(text).toContain(messageId);
+});
+
 test("loading states: skeletons show while the API is slow", async () => {
   await page.route("**/v1/overview", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));

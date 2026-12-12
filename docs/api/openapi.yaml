@@ -513,6 +513,30 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MessagePage" } } } }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/export:
+    get:
+      tags: [messages]
+      summary: Export messages with payloads as NDJSON or CSV (admin, or API key with messages:read; audited)
+      description: |
+        Streams every message matching the filters, newest first, at most 100,000 rows. The
+        `X-Hookline-Rows` and `X-Hookline-Truncated` trailers report the count and whether the
+        cap was hit. NDJSON lines use the Message schema including `payload`; CSV columns are
+        `id,application_id,event_type,created_at,payload` (payload as JSON text).
+      parameters:
+        - { name: format, in: query, schema: { type: string, enum: [ndjson, csv], default: ndjson } }
+        - { name: app_id, in: query, schema: { type: string, format: uuid } }
+        - { name: event_type, in: query, schema: { type: string } }
+        - { name: after, in: query, schema: { type: string, format: date-time } }
+        - { name: before, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: Export stream
+          headers:
+            Content-Disposition: { schema: { type: string }, description: attachment filename }
+          content:
+            application/x-ndjson: { schema: { type: string } }
+            text/csv: { schema: { type: string } }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/messages/{msg_id}:
     parameters: [{ $ref: "#/components/parameters/MsgId" }]
     get:

@@ -120,3 +120,21 @@ export function qs(params: Record<string, string | number | undefined | null>): 
   const s = p.toString();
   return s ? `?${s}` : "";
 }
+
+/** download streams an authenticated GET to a file (used for exports). */
+export async function download(path: string, fallbackName: string, retried = false): Promise<void> {
+  const headers: Record<string, string> = {};
+  if (session) headers["Authorization"] = `Bearer ${session.access_token}`;
+  const res = await fetch(path, { headers, credentials: "same-origin" });
+  if (res.status === 401 && !retried && (await refresh())) return download(path, fallbackName, true);
+  if (!res.ok) throw await toError(res);
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

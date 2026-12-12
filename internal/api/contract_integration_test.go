@@ -46,6 +46,9 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	doc.Servers = nil // match any host (httptest picks a random port)
+	// Streaming export bodies are validated as opaque text against their declared media types.
+	openapi3filter.RegisterBodyDecoder("application/x-ndjson", openapi3filter.FileBodyDecoder)
+	openapi3filter.RegisterBodyDecoder("text/csv", openapi3filter.FileBodyDecoder)
 	contractDoc = doc
 	if contractRouter, err = gorillamux.NewRouter(doc); err != nil {
 		fmt.Println("router:", err)

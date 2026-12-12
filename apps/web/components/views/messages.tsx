@@ -1,13 +1,15 @@
 "use client";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Mail, Search } from "lucide-react";
+import { Download, Mail, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { PageHeader } from "@/components/common";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/states";
-import { Button, Card, Input, Select } from "@/components/ui/primitives";
-import { useApps, useEventTypes, useMessages, type MessageFilters } from "@/lib/api/hooks";
+import { toast } from "sonner";
+import { Button, Card, Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownTrigger, ICON, Input, Select } from "@/components/ui/primitives";
+import { ApiError, download, qs } from "@/lib/api/client";
+import { useApps, useEventTypes, useMe, useMessages, type MessageFilters } from "@/lib/api/hooks";
 import type { Message } from "@/lib/api/types";
 import { formatDateTime, formatRelative } from "@/lib/format";
 
@@ -23,6 +25,17 @@ export function MessagesView() {
   const [lookup, setLookup] = React.useState("");
   const filters: MessageFilters = { app_id: appId || undefined, event_type: eventType || undefined, range_ms: ranges[range] };
   const q = useMessages(filters);
+  const me = useMe();
+  const canExport = me.data?.role === "admin" || me.data?.role === "owner";
+  const exportAs = async (format: "ndjson" | "csv") => {
+    const after = ranges[range] ? new Date(Date.now() - ranges[range]!).toISOString() : undefined;
+    try {
+      await download(`/v1/messages/export${qs({ format, app_id: appId || undefined, event_type: eventType || undefined, after })}`, `hookline-messages.${format}`);
+      toast.success("Export started");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? (e.problem.detail ?? e.problem.title) : "Export failed");
+    }
+  };
   const appName = (id: string) => apps.data?.pages.flatMap((p) => p.data).find((a) => a.id === id)?.name ?? id.slice(0, 8);
   const columns: ColumnDef<Message, unknown>[] = [
     { accessorKey: "created_at", header: "Created", cell: (c) => <time className="font-mono text-xs" title={formatRelative(c.getValue() as string)}>{formatDateTime(c.getValue() as string)}</time> },
@@ -33,7 +46,26 @@ export function MessagesView() {
   const uuidOk = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lookup.trim());
   return (
     <>
-      <PageHeader title="Messages" description="Every event published to Hookline, newest first." />
+      <PageHeader
+        title="Messages"
+        description="Every event published to Hookline, newest first."
+        actions={
+          canExport && (
+            <Dropdown>
+              <DropdownTrigger asChild>
+                <Button>
+                  <Download {...ICON} aria-hidden /> Export
+                </Button>
+              </DropdownTrigger>
+              <DropdownContent>
+                <DropdownLabel>Current filters, with payloads (audited)</DropdownLabel>
+                <DropdownItem onSelect={() => exportAs("csv")}>CSV</DropdownItem>
+                <DropdownItem onSelect={() => exportAs("ndjson")}>NDJSON</DropdownItem>
+              </DropdownContent>
+            </Dropdown>
+          )
+        }
+      />
       <Card>
         <DataTable
           caption="Messages"

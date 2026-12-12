@@ -71,6 +71,8 @@ var (
 	permAdmin    = tenancy.Permission{MinRole: tenancy.RoleAdmin}
 	permOwner    = tenancy.Permission{MinRole: tenancy.RoleOwner}
 	permAnyUser  = tenancy.Permission{MinRole: tenancy.RoleViewer}
+	// Exports contain payloads in bulk: admin for users, messages:read for API keys.
+	permExport = tenancy.Permission{MinRole: tenancy.RoleAdmin, Scope: auth.ScopeMessagesRead}
 )
 
 // Handler builds the full HTTP handler with middleware.
@@ -127,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 	authed("POST /v1/apps/{app_id}/messages", permMsgWrite, s.publish)
 	authed("GET /v1/apps/{app_id}/messages", permMsgRead, s.listAppMessages)
 	authed("GET /v1/messages", permMsgRead, s.listMessages)
+	authed("GET /v1/messages/export", permExport, s.exportMessages)
 	authed("GET /v1/messages/{msg_id}", permMsgRead, s.getMessage)
 	authed("GET /v1/messages/{msg_id}/attempts", permMsgRead, s.messageAttempts)
 	authed("GET /v1/endpoints/{ep_id}/attempts", permMsgRead, s.endpointAttempts)
