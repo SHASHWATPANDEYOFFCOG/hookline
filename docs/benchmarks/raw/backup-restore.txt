@@ -1,0 +1,19 @@
+## backup/restore test 2026-12-13T02:47:09+05:30
+
+real	0m0.710s
+user	0m0.046s
+sys	0m0.000s
+dump size: 355853 bytes
+NOTICE:  database "restore_check" does not exist, skipping
+
+real	0m1.566s
+user	0m0.000s
+sys	0m0.031s
+tenants source=1 restored=1 MATCH
+users source=1 restored=1 MATCH
+messages source=1414 restored=1414 MATCH
+delivery_tasks source=1414 restored=1414 MATCH
+delivery_attempts source=1414 restored=1414 MATCH
+endpoint_secrets source=1 restored=1 MATCH
+audit_log source=5 restored=5 MATCH
+partitions restored: 40

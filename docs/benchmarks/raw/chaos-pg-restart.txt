@@ -1,0 +1,13 @@
+2026/12/13 02:46:10 OK   00001_types_and_tenancy.sql (169.35ms)
+2026/12/13 02:46:10 OK   00002_configuration.sql (75.16ms)
+2026/12/13 02:46:11 OK   00003_delivery_pipeline.sql (272.44ms)
+2026/12/13 02:46:11 OK   00004_operations.sql (54.37ms)
+2026/12/13 02:46:11 OK   00005_retention_helpers.sql (1.81ms)
+2026/12/13 02:46:11 goose: successfully migrated database to version: 5
+== restarting PostgreSQL (fast shutdown) at 02:46:27
+== PostgreSQL back at 02:46:40
+k6: accepted_202 : 1414;unavailable_503 : 366;unavailable_503_with_retry_after : 366;
+accepted=1414  in_db=1414  delivered=1414  receiver_received=1415  duplicates=1
+worker claim backoffs: 6
+worker result-write retries: 9
+CHAOS OK: no accepted message lost
