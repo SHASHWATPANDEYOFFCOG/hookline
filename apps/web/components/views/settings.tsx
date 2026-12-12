@@ -5,7 +5,7 @@ import { KeyRound, Plus, ScrollText, Trash2, UserPlus, Users } from "lucide-reac
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { ConfirmDialog, PageHeader } from "@/components/common";
 import { DataTable } from "@/components/data-table";
 import { CopyField, EmptyState } from "@/components/states";

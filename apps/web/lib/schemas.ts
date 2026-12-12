@@ -1,32 +1,37 @@
 // Form validation (react-hook-form + zod). Mirrors server-side rules so users get the same
 // answer before submitting; the server remains the authority.
-import { z } from "zod";
+//
+// Uses zod/mini (functional, tree-shakeable): the classic `zod` barrel shipped ~130 KiB of
+// compressed JS to every page with a form (measured with `next analyze`, docs/benchmarks/frontend.md).
+import * as z from "zod/mini";
+
+const msg = (error: string) => ({ error });
 
 export const loginSchema = z.object({
-  email: z.string().trim().min(1, "Email is required").email("Enter a valid email address"),
-  password: z.string().min(1, "Password is required"),
+  email: z.string().check(z.minLength(1, msg("Email is required")), z.email(msg("Enter a valid email address"))),
+  password: z.string().check(z.minLength(1, msg("Password is required"))),
 });
 
 export const signupSchema = z.object({
-  email: z.string().trim().min(1, "Email is required").email("Enter a valid email address"),
-  password: z.string().min(10, "Use at least 10 characters").max(256, "Use at most 256 characters"),
-  tenant_name: z.string().trim().min(1, "Workspace name is required").max(200),
+  email: z.string().check(z.minLength(1, msg("Email is required")), z.email(msg("Enter a valid email address"))),
+  password: z.string().check(z.minLength(10, msg("Use at least 10 characters")), z.maxLength(256, msg("Use at most 256 characters"))),
+  tenant_name: z.string().check(z.trim(), z.minLength(1, msg("Workspace name is required")), z.maxLength(200)),
 });
 
 export const eventTypeName = /^[a-zA-Z0-9_.-]{1,100}$/;
 
 export const eventTypeSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .regex(eventTypeName, "Letters, digits, '.', '_' or '-' (max 100)")
-    .refine((v) => v !== "hookline.test", "hookline.test is reserved"),
-  description: z.string().max(500).optional(),
+  name: z.string().check(
+    z.trim(),
+    z.regex(eventTypeName, msg("Letters, digits, '.', '_' or '-' (max 100)")),
+    z.refine((v) => v !== "hookline.test", msg("hookline.test is reserved")),
+  ),
+  description: z.optional(z.string().check(z.maxLength(500))),
 });
 
 export const appSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(200),
-  external_uid: z.string().trim().max(200).optional(),
+  name: z.string().check(z.trim(), z.minLength(1, msg("Name is required")), z.maxLength(200)),
+  external_uid: z.optional(z.string().check(z.trim(), z.maxLength(200))),
 });
 
 /** validateEndpointUrl gives instant feedback; the server also SSRF-checks resolved IPs. */
@@ -48,30 +53,36 @@ export function validateEndpointUrl(raw: string, allowHttp = false): string | nu
 }
 
 export const endpointSchema = z.object({
-  url: z.string().trim().min(1, "URL is required"),
-  description: z.string().max(500).optional(),
-  rate_limit_per_sec: z.coerce.number().int("Whole numbers only").min(1, "Minimum 1").max(1000, "Maximum 1000"),
+  url: z.string().check(z.trim(), z.minLength(1, msg("URL is required"))),
+  description: z.optional(z.string().check(z.maxLength(500))),
+  rate_limit_per_sec: z.coerce.number().check(
+    z.refine((n) => Number.isInteger(n), msg("Whole numbers only")),
+    z.gte(1, msg("Minimum 1")),
+    z.lte(1000, msg("Maximum 1000")),
+  ),
   event_type_filter: z.array(z.string()),
 });
 
 export const apiKeySchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(200),
-  scopes: z.array(z.enum(["messages:write", "messages:read", "config:read", "config:write"])).min(1, "Pick at least one scope"),
+  name: z.string().check(z.trim(), z.minLength(1, msg("Name is required")), z.maxLength(200)),
+  scopes: z.array(z.enum(["messages:write", "messages:read", "config:read", "config:write"])).check(z.minLength(1, msg("Pick at least one scope"))),
 });
 
 export const memberSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
+  email: z.string().check(z.email(msg("Enter a valid email address"))),
   role: z.enum(["owner", "admin", "developer", "viewer"]),
 });
 
 export const replaySchema = z
   .object({
-    since: z.string().min(1, "Required"),
-    until: z.string().min(1, "Required"),
-    statuses: z.array(z.enum(["dead", "succeeded", "cancelled"])).min(1, "Pick at least one status"),
+    since: z.string().check(z.minLength(1, msg("Required"))),
+    until: z.string().check(z.minLength(1, msg("Required"))),
+    statuses: z.array(z.enum(["dead", "succeeded", "cancelled"])).check(z.minLength(1, msg("Pick at least one status"))),
   })
-  .refine((v) => new Date(v.since) < new Date(v.until), { message: "Start must be before end", path: ["until"] })
-  .refine((v) => new Date(v.until).getTime() - new Date(v.since).getTime() <= 31 * 86_400_000, {
-    message: "The window can be at most 31 days",
-    path: ["until"],
-  });
+  .check(
+    z.refine((v) => new Date(v.since) < new Date(v.until), { error: "Start must be before end", path: ["until"] }),
+    z.refine((v) => new Date(v.until).getTime() - new Date(v.since).getTime() <= 31 * 86_400_000, {
+      error: "The window can be at most 31 days",
+      path: ["until"],
+    }),
+  );

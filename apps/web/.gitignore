@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 public/openapi.yaml
 e2e/screenshots/
+graph.jsonl
+e2e/lighthouse-results.json
+e2e/bundle-report.json

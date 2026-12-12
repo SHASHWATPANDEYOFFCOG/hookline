@@ -24,7 +24,7 @@ export function KpiCard({ label, value, unit, delta, higherIsBetter = true, tone
     <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3" aria-label={label}>
       <h3 className="truncate text-xs font-medium uppercase tracking-wide text-fg-subtle">{label}</h3>
       {loading ? (
-        <Skeleton className="h-7 w-24" />
+        <Skeleton className="h-8 w-24" />
       ) : (
         <p className="flex items-baseline gap-1">
           <span key={value} className={cn("tabular text-xl font-semibold animate-enter", tone === "neutral" ? "text-fg" : toneText[tone])}>
@@ -35,7 +35,7 @@ export function KpiCard({ label, value, unit, delta, higherIsBetter = true, tone
       )}
       <p className="flex items-center gap-1 text-xs text-fg-subtle">
         {loading ? (
-          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-4 w-28" />
         ) : delta === undefined ? (
           (hint ?? " ")
         ) : (

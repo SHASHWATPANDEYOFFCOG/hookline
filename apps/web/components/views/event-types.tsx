@@ -5,7 +5,7 @@ import { Archive, ArchiveRestore, Plus, Tags } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { PageHeader } from "@/components/common";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/states";
@@ -16,7 +16,7 @@ import { useApiMutation, useEventTypes, useMe } from "@/lib/api/hooks";
 import type { EventType } from "@/lib/api/types";
 import { formatRelative } from "@/lib/format";
 import { eventTypeSchema } from "@/lib/schemas";
-import { canWrite } from "./apps";
+import { canWrite } from "@/lib/roles";
 
 export function EventTypesView() {
   const me = useMe();

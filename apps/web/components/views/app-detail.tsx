@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { PageHeader } from "@/components/common";
 import { DataTable } from "@/components/data-table";
 import { EmptyState, ErrorState } from "@/components/states";
@@ -18,7 +18,7 @@ import type { Endpoint } from "@/lib/api/types";
 import { formatRelative } from "@/lib/format";
 import { endpointSchema, validateEndpointUrl } from "@/lib/schemas";
 import { breakerStatus, endpointStatus } from "@/lib/status";
-import { canWrite } from "./apps";
+import { canWrite } from "@/lib/roles";
 
 const columns: ColumnDef<Endpoint, unknown>[] = [
   { accessorKey: "url", header: "URL", cell: (c) => <span className="font-mono text-xs">{c.getValue() as string}</span> },

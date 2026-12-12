@@ -1,7 +1,7 @@
 "use client";
 import { AlertTriangle, CheckCircle2, Send } from "lucide-react";
 import Link from "next/link";
-import { OutcomeChart } from "@/components/charts";
+import { LazyOutcomeChart } from "@/components/charts-lazy";
 import { PageHeader } from "@/components/common";
 import { KpiCard } from "@/components/kpi-card";
 import { EmptyState, ErrorState } from "@/components/states";
@@ -58,9 +58,9 @@ export function OverviewView() {
               <CardHeader title="Attempts by outcome" description="Hourly, last 24 hours" />
               <div className="p-4">
                 {loading ? (
-                  <Skeleton className="h-56 w-full" />
+                  <Skeleton className="h-64 w-full" />
                 ) : d && d.outcome_series.length > 0 ? (
-                  <OutcomeChart series={d.outcome_series} />
+                  <LazyOutcomeChart series={d.outcome_series} />
                 ) : (
                   <EmptyState
                     icon={Send}

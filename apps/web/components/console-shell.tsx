@@ -1,8 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { Command } from "cmdk";
 import {
-  Activity,
   AppWindow,
   BookOpen,
   ChevronsUpDown,
@@ -24,23 +22,24 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import * as React from "react";
 import { browser } from "react-dom";
 import { api, getSession, logout, onSessionChange, refresh, setSession } from "@/lib/api/client";
-import { useApps, useMe } from "@/lib/api/hooks";
+import { useMe } from "@/lib/api/hooks";
 import type { Session } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/use-shortcuts";
 import { Button, Dialog, DialogContent, Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, ICON, Kbd, Skeleton } from "./ui/primitives";
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
   minRole?: "admin" | "owner";
 }
 
-const nav: { section: string; items: NavItem[] }[] = [
+export const nav: { section: string; items: NavItem[] }[] = [
   {
     section: "Operate",
     items: [
@@ -62,7 +61,7 @@ const nav: { section: string; items: NavItem[] }[] = [
   },
 ];
 
-const rank = { viewer: 1, developer: 2, admin: 3, owner: 4 } as const;
+export const rank = { viewer: 1, developer: 2, admin: 3, owner: 4 } as const;
 
 function useTheme() {
   const [theme, setTheme] = React.useState<"dark" | "light">(() =>
@@ -107,6 +106,9 @@ function ShellSkeleton() {
     </div>
   );
 }
+
+// cmdk loads only when the palette is first opened.
+const CommandPalette = dynamic(() => import("./command-palette").then((m) => m.CommandPalette));
 
 let bootstrap: Promise<Session | null> | null = null;
 
@@ -285,7 +287,7 @@ function Shell({ session, children }: { session: Session; children: React.ReactN
           {children}
         </main>
       </div>
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} />
+      {paletteOpen && <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={role} />}
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent title="Keyboard shortcuts">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2.5 text-sm">
@@ -306,53 +308,3 @@ function Shell({ session, children }: { session: Session; children: React.ReactN
   );
 }
 
-function CommandPalette({ open, onOpenChange, role }: { open: boolean; onOpenChange: (v: boolean) => void; role: keyof typeof rank }) {
-  const router = useRouter();
-  const apps = useApps();
-  const [q, setQ] = React.useState("");
-  const go = (href: string) => {
-    onOpenChange(false);
-    setQ("");
-    router.push(href);
-  };
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q.trim());
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Command palette" className="max-w-xl p-0 [&>div:first-child]:hidden">
-        <Command label="Command palette" className="flex flex-col" shouldFilter={!uuid}>
-          <div className="flex items-center gap-2 border-b border-line px-3">
-            <Search {...ICON} className="text-fg-subtle" aria-hidden />
-            <Command.Input value={q} onValueChange={setQ} placeholder="Jump to a page, application or message ID…" className="h-11 flex-1 bg-transparent text-sm outline-none placeholder:text-fg-subtle" />
-          </div>
-          <Command.List className="max-h-80 overflow-y-auto p-1.5">
-            <Command.Empty className="px-3 py-6 text-center text-sm text-fg-muted">No results.</Command.Empty>
-            {uuid && (
-              <Command.Group heading="Lookup" className="text-xs text-fg-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5">
-                <PaletteItem onSelect={() => go(`/messages/${q.trim()}`)} icon={Mail} label={`Open message ${q.trim()}`} />
-              </Command.Group>
-            )}
-            <Command.Group heading="Pages" className="text-xs text-fg-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5">
-              {nav.flatMap((g) => g.items).filter((i) => !i.minRole || rank[role] >= rank[i.minRole]).map((i) => (
-                <PaletteItem key={i.href} onSelect={() => go(i.href)} icon={i.icon} label={i.label} />
-              ))}
-            </Command.Group>
-            <Command.Group heading="Applications" className="text-xs text-fg-subtle [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5">
-              {(apps.data?.pages.flatMap((p) => p.data) ?? []).slice(0, 20).map((a) => (
-                <PaletteItem key={a.id} onSelect={() => go(`/apps/${a.id}`)} icon={Activity} label={a.name} />
-              ))}
-            </Command.Group>
-          </Command.List>
-        </Command>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PaletteItem({ onSelect, icon: Icon, label }: { onSelect: () => void; icon: LucideIcon; label: string }) {
-  return (
-    <Command.Item onSelect={onSelect} value={label} className="flex cursor-default items-center gap-2.5 rounded-md px-2 py-2 text-sm text-fg data-[selected=true]:bg-surface-2">
-      <Icon {...ICON} className="text-fg-muted" aria-hidden />
-      {label}
-    </Command.Item>
-  );
-}

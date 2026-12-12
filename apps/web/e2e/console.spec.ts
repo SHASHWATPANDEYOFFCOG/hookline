@@ -152,6 +152,63 @@ test("keyboard: g m goes to messages, ? opens the shortcut sheet", async () => {
   await page.keyboard.press("Escape");
 });
 
+test("command palette: Ctrl+K jumps to a page, an application and a message id", async () => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const input = page.getByPlaceholder("Jump to a page, application or message ID…");
+  await expect(input, `page errors: ${errors.join(" | ")}`).toBeVisible({ timeout: 5000 });
+  await expect(input).toBeVisible();
+  await input.fill("Event types");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Event types" })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  await input.fill("Acme");
+  await page.getByRole("option", { name: "Acme Corp" }).click();
+  await expect(page.getByRole("heading", { name: "Acme Corp" })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  await input.fill(messageId);
+  await page.getByRole("option", { name: `Open message ${messageId}` }).click();
+  await expect(page.getByRole("heading", { name: "invoice.paid" })).toBeVisible();
+});
+
+test("loading states: skeletons show while the API is slow", async () => {
+  await page.route("**/v1/overview", async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.goto("/");
+  await expect(page.locator(".skeleton").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.locator(".skeleton")).toHaveCount(0, { timeout: 10_000 });
+  await page.unroute("**/v1/overview");
+});
+
+test("dark theme: toggle persists and every route passes axe in dark mode", async () => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.reload(); // persisted in localStorage, applied before first paint
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  const failures: string[] = [];
+  for (const r of routes()) {
+    await page.goto(r.path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("main h1").first()).toBeVisible();
+    await page.screenshot({ path: `e2e/screenshots/dark-${r.name}-1440.png`, fullPage: true });
+    const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]);
+    if (r.name === "docs") axe.include("header").include("nav[aria-label=Primary]");
+    for (const v of (await axe.analyze()).violations) failures.push(`dark ${r.name}: ${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0]?.target.join(" ")}`);
+  }
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  expect(failures, failures.join("\n")).toEqual([]);
+});
+
 const routes = () => [
   { name: "overview", path: "/" },
   { name: "apps", path: "/apps" },

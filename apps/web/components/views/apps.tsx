@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { PageHeader } from "@/components/common";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/states";
@@ -19,9 +19,8 @@ import { appSchema } from "@/lib/schemas";
 import { successTone } from "@/lib/status";
 import { toneText } from "@/components/status-badge";
 
-export function canWrite(role?: string) {
-  return role === "developer" || role === "admin" || role === "owner";
-}
+export { canWrite } from "@/lib/roles";
+import { canWrite } from "@/lib/roles";
 
 const columns: ColumnDef<App, unknown>[] = [
   { accessorKey: "name", header: "Name", cell: (c) => <span className="font-medium">{c.getValue() as string}</span> },

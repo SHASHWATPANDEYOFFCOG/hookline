@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { ApiError, api, setSession } from "@/lib/api/client";
 import type { Session } from "@/lib/api/types";
 import { loginSchema, signupSchema } from "@/lib/schemas";
