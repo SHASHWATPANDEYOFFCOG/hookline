@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/trace"
 
 	"hookline/internal/auth"
 	"hookline/internal/breaker"
@@ -168,6 +169,8 @@ func (c *codeWriter) Flush() {
 func (s *Server) wrapPublic(pattern string, fn publicFn) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start, cw := time.Now(), &codeWriter{ResponseWriter: w, code: 200}
+		// otelhttp names the span before routing; use the route pattern for low cardinality.
+		trace.SpanFromContext(r.Context()).SetName(pattern)
 		defer s.observe(pattern, start, cw)
 		if err := fn(cw, r); err != nil {
 			httpx.WriteError(cw, r, err)
@@ -178,6 +181,8 @@ func (s *Server) wrapPublic(pattern string, fn publicFn) http.Handler {
 func (s *Server) wrapAuthed(pattern string, perm tenancy.Permission, fn authedFn) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start, cw := time.Now(), &codeWriter{ResponseWriter: w, code: 200}
+		// otelhttp names the span before routing; use the route pattern for low cardinality.
+		trace.SpanFromContext(r.Context()).SetName(pattern)
 		defer s.observe(pattern, start, cw)
 		p, err := s.authenticate(cw, r)
 		if err != nil {
