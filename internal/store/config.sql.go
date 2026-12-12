@@ -481,8 +481,8 @@ func (q *Queries) ListEventTypes(ctx context.Context, tenantID uuid.UUID) ([]Eve
 
 const setEndpointStatus = `-- name: SetEndpointStatus :one
 UPDATE endpoints
-SET status = $1, disabled_reason = $2,
-    failing_since = CASE WHEN $1 = 'active' THEN NULL ELSE failing_since END,
+SET status = $1::endpoint_status, disabled_reason = $2,
+    failing_since = CASE WHEN $1::endpoint_status = 'active' THEN NULL ELSE failing_since END,
     updated_at = now()
 WHERE tenant_id = $3 AND id = $4
 RETURNING id, tenant_id, application_id, url, description, event_type_filter, rate_limit_per_sec, status, disabled_reason, failing_since, created_at, updated_at

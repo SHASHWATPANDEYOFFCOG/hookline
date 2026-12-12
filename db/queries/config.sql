@@ -91,8 +91,8 @@ DELETE FROM endpoints WHERE tenant_id = @tenant_id AND application_id = @applica
 
 -- name: SetEndpointStatus :one
 UPDATE endpoints
-SET status = @status, disabled_reason = sqlc.narg('disabled_reason'),
-    failing_since = CASE WHEN @status = 'active' THEN NULL ELSE failing_since END,
+SET status = @status::endpoint_status, disabled_reason = sqlc.narg('disabled_reason'),
+    failing_since = CASE WHEN @status::endpoint_status = 'active' THEN NULL ELSE failing_since END,
     updated_at = now()
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
