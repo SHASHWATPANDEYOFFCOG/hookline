@@ -68,12 +68,15 @@ Verify on the receiving side with [`sdk/verify-go`](sdk/verify-go) or [`sdk/veri
 | Per-endpoint token bucket and circuit breaker (Redis Lua, local fallback), per-endpoint in-flight cap, auto-disable | **Implemented and tested** in-process and on miniredis; real Redis 8 run pending |
 | SSRF defence (create-time and dial-time IP checks, no redirects) | **Implemented and tested** |
 | Replay jobs (1,000-task chunks, crash-resumable), audit log, partition maintenance and retention | **Implemented and tested** |
-| OpenAPI contract with kin-openapi contract tests (45/45 operations) and Scalar docs | **Implemented and tested** |
-| Operations console (overview, apps, endpoint detail, messages, fan-out timeline, settings, command palette, shortcuts, dark/light) | **Implemented and tested** (Playwright journey, axe on 12 routes × 2 widths, no overflow at 3 widths) |
+| OpenAPI contract with kin-openapi contract tests (46/46 operations) and Scalar docs | **Implemented and tested** |
+| Message export (NDJSON/CSV, streamed, admin-only, audited) | **Implemented and tested** |
+| Operations console (overview, apps, endpoint detail, messages, fan-out timeline, settings, command palette, shortcuts, dark/light) | **Implemented and tested** (17 Playwright tests; axe on 12 routes in light at 2 widths and in dark; no overflow at 3 widths; Lighthouse desktop 100) |
 | Verify SDKs (Go, TypeScript) | **Implemented and tested** |
-| Prometheus metrics, OTel traces with traceparent through the task row, Grafana dashboard | **Implemented** (metrics endpoint verified; Jaeger trace not yet observed) |
+| OpenTelemetry traces (api → task row → worker → HTTP client) in Jaeger | **Implemented and tested** (`scripts/trace-check.sh`) |
+| Prometheus metrics and Grafana dashboard | **Implemented** (metrics endpoint verified; dashboard not yet loaded in Grafana) |
+| PostgreSQL restart under load (503 + Retry-After, no loss) and backup/restore | **Implemented and tested** (`scripts/chaos-pg-restart.sh`, pg_dump/pg_restore) |
 | Docker images, Compose (dev/prod), Caddy TLS, nightly backups, GitHub Actions CI/release/loadtest | **Implemented** (not yet executed: no Docker/GitHub in the build environment) |
-| Strict per-endpoint FIFO, tenant sharding / Kafka dispatch, consumer portal, message export | **Designed only** |
+| Strict per-endpoint FIFO, tenant sharding / Kafka dispatch, consumer portal | **Designed only** |
 
 ## Benchmarks
 
@@ -86,11 +89,13 @@ Measured on a laptop (Ryzen 5 5500U, 5.8 GB RAM) with everything co-located; ful
 | End-to-end lag at 100 msg/s (300 deliveries/s), 1 worker | p50 8 ms, p95 14 ms, 0 duplicates |
 | Failure isolation (1 of 10 endpoints failing 100%) | healthy p50 unchanged (8–14 ms); only 12–13 attempts reached the failing endpoint; p95 too noisy on a shared laptop to claim |
 | Signing | ~2.5–3.0 µs per ~1 KB payload |
+| PostgreSQL restart during 50 msg/s publishing | 366 × 503 with Retry-After, 0 × 500; all 1,414 accepted messages delivered |
+| Lighthouse (mobile / desktop) | Overview 91 / 100, Endpoint detail 88 / 100 (endpoint mobile was 56 before code-splitting and CLS fixes) |
 | Core package coverage (delivery, ratelimit, breaker, signing, ssrf, messages) | 83.0 % of statements |
 
 ## Status and limitations
 
-Progress, evidence and blockers: [docs/PROGRESS.md](docs/PROGRESS.md). Known limitations: [security gaps](docs/security.md#known-gaps-honest-list), [scaling](docs/scaling.md). Not done yet because the build environment had no Docker, GitHub remote or VM: real-Redis runs, Compose chaos scripts, CI execution, public deployment, Lighthouse and the demo video.
+Progress, evidence and blockers: [docs/PROGRESS.md](docs/PROGRESS.md). Known limitations: [security gaps](docs/security.md#known-gaps-honest-list), [scaling](docs/scaling.md). Not done yet because the build environment had no Docker, GitHub remote or VM: real-Redis runs and the Redis-outage chaos test, image builds and scans, CI execution, public deployment and the demo video.
 
 ## Versions
 

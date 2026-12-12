@@ -15,6 +15,7 @@ Threat model (STRIDE) for Hookline, the controls that exist, the tests that prov
 | I | Leaked endpoint secrets | AES-256-GCM envelope (per-secret DEK wrapped by versioned master key, AAD = endpoint id); reveal is admin-only and audited | `crypto` tests (tamper, AAD swap, key versions); DB has no plaintext |
 | I | Leaked API keys | Only SHA-256 stored; shown once; `hl_live_` prefix for scanners; revocable | `TestAPIKeys` asserts `key_hash = sha256(key)` |
 | I | Internals in errors | Unknown errors become generic 500 problems with `request_id` | `TestUnknownErrorsAreHidden` |
+| I | Bulk data exfiltration via export | Export requires admin (or an API key with `messages:read`), streams at most 100,000 rows, and is audited with its filters before the first byte | `TestMessageExport` (scopes, tenant isolation, audit) |
 | I | XSS in console | React escaping; payloads rendered as text nodes; CSP `default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'` | JsonViewer test renders `<img onerror>` as text |
 | **D**enial of service | Retry storms on a recovering receiver | Full-jitter backoff, per-endpoint token bucket, circuit breaker with single probe, bulk deferral | retry distribution tests; breaker integration test |
 | D | One endpoint starves others | Per-endpoint in-flight cap | `TestFailureIsolation` |

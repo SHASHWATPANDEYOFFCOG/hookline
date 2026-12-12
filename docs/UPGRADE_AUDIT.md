@@ -13,9 +13,10 @@
 | Sentry | Not added: no external error service without an account/ADR; errors surface with `request_id` | TECHNICAL_IMPROVEMENTS.md |
 | Command palette, shortcuts, live updates | Implemented (cmdk, `/`, `g a`, `g m`, `?`, Ctrl K; 10 s polling) | console-shell.tsx |
 | SSE | Evaluated; deferred (10 s polling meets the spec; SSE needs proxy buffering config) | TECHNICAL_IMPROVEMENTS.md |
+| Lighthouse 90+ | Desktop 100 everywhere; mobile 88–91 after optimisation (was 56 on endpoint detail) | benchmarks/frontend.md |
 | OpenAPI-generated TS client | Evaluated; hand-written types kept small, contract enforced server-side | TECHNICAL_IMPROVEMENTS.md |
 | Row-Level Security | Evaluated; not adopted (application-level tenant filter + composite FK + tests) | TECHNICAL_IMPROVEMENTS.md |
-| Export capabilities in Message Explorer | Not implemented (documented gap) | PROGRESS.md |
+| Export capabilities in Message Explorer | Implemented: NDJSON/CSV, streamed, admin-only, audited | internal/api/export.go |
 | Incident history / failure diagnostics | Partial: breaker + status timeline per endpoint, attempt detail with response snippet and error | endpoint-detail.tsx |
 
 ## Risks found while building (and fixed)

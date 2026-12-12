@@ -1,11 +1,11 @@
 # HOOKLINE — PROJECT EXECUTION TRACKER
 
-**Overall Progress:** 109 / 133 tasks verified (82%)
+**Overall Progress:** 119 / 133 tasks verified (89%)
 **Current Phase:** Phase 8 — deployment & final delivery (blocked on owner environment)
 **Current Task:** Waiting for Docker Desktop / GitHub remote / VM (see blockers)
-**Last Updated:** 2026-12-12 21:40 IST
+**Last Updated:** 2026-12-13 04:00 IST
 
-**PROJECT STATUS: NOT COMPLETE.** Everything that can run on this machine is implemented and verified. The remaining 24 items need Docker, Redis 8, a GitHub remote or a VM, or are explicitly open (Lighthouse, export, demo video).
+**PROJECT STATUS: NOT COMPLETE.** Everything that can run on this machine is implemented and verified. The remaining 14 items need Docker, Redis 8, a GitHub remote or a VM (11), or are partial by design (analytics page, incident history) or the demo video.
 
 Legend: `[ ]` not started · `[~]` in progress / partial · `[x]` implemented **and verified in this session** · `[!]` blocked · `[?]` implemented, verification pending.
 
@@ -47,7 +47,7 @@ Go 1.27.5 · PostgreSQL 18.7 (portable, port 5432) · MinGW-w64 GCC 16.2 for `-r
 - [x] Create database migrations — 5 goose migrations.
 - [x] Configure sqlc.
 - [x] Configure goose — embedded; `api migrate`.
-- [x] Define API contracts — `docs/api/openapi.yaml`; **45/45 operations contract-tested**.
+- [x] Define API contracts — `docs/api/openapi.yaml`; **46/46 operations contract-tested**.
 - [x] Implement database connection management.
 - [x] Implement health checks.
 - [x] Verify migrations and database connectivity.
@@ -65,40 +65,40 @@ Go 1.27.5 · PostgreSQL 18.7 (portable, port 5432) · MinGW-w64 GCC 16.2 for `-r
 - [x] Replay jobs (2,500 tasks, crash after chunk 1, resume exact) · [x] Janitor implementation · [x] Chaos Receiver
 - [x] Delivery reliability tests — **kill -9 of the real worker binary: zero lost (4/4 runs, -race)**; graceful shutdown leaves no leases.
 
-## PHASE 4 — PREMIUM FRONTEND & UI/UX (19/23)
-- [x] Establish design tokens · [?] Implement dark theme (built; e2e/axe ran in light mode) · [x] Implement light theme · [x] Typography system
-- [x] Responsive application layout · [x] Premium sidebar · [x] Navigation system · [?] Global command palette (built; not exercised in e2e)
+## PHASE 4 — PREMIUM FRONTEND & UI/UX (22/23)
+- [x] Establish design tokens · [x] Implement dark theme (axe: 0 violations on all 12 routes in dark mode; persists across reload) · [x] Implement light theme · [x] Typography system
+- [x] Responsive application layout · [x] Premium sidebar · [x] Navigation system · [x] Global command palette (e2e: Ctrl+K → page, application, message id)
 - [x] Keyboard shortcuts (`g m`, `?` in e2e) · [x] Overview dashboard · [x] Applications page · [x] Endpoint management
-- [x] Message Explorer (filters, ID lookup, keyset pagination; **export not implemented**) · [x] Message details · [x] Delivery timeline
+- [x] Message Explorer (filters, ID lookup, keyset pagination, NDJSON/CSV export — integration + e2e download) · [x] Message details · [x] Delivery timeline
 - [~] Analytics dashboard — overview outcome chart + per-endpoint success/latency charts; no separate analytics page
-- [x] Settings · [x] API documentation (Scalar from the tested contract) · [?] Loading states (skeletons built; not asserted) · [x] Error states (unit) · [x] Empty states (e2e)
+- [x] Settings · [x] API documentation (Scalar from the tested contract) · [x] Loading states (e2e: skeletons visible while /v1/overview is delayed 1.5 s) · [x] Error states (unit) · [x] Empty states (e2e)
 - [x] Mobile responsiveness — no horizontal overflow on 12 routes at 390/768/1440 px
 - [x] Accessibility testing — **axe WCAG 2.0/2.1 A/AA: 0 violations on 12 routes at 1440 and 390 px** + login page
 
-## PHASE 5 — ADVANCED VISUALIZATION & OBSERVABILITY (9/15)
+## PHASE 5 — ADVANCED VISUALIZATION & OBSERVABILITY (13/15)
 - [x] Infrastructure topology visualization (2D, live from /readyz + overview; keyboard + list equivalent)
 - [x] Interactive message-flow visualization (fan-out timeline, attempt detail) · [x] Live delivery activity (10 s refresh) · [x] Endpoint health visualization
-- [?] Distributed tracing — otelhttp server/client spans, traceparent stored on task; Jaeger not run
+- [x] Distributed tracing — `scripts/trace-check.sh`: one trace = api `POST /v1/apps/{app_id}/messages` → worker `deliver` → client POST (Jaeger 2.23)
 - [x] Prometheus metrics — all spec metric names served on `/metrics` (scraped locally)
-- [?] Grafana dashboards — JSON committed and provisioned; not loaded · [?] Jaeger integration · [?] OpenTelemetry instrumentation (end-to-end observation pending)
+- [?] Grafana dashboards — JSON committed and provisioned; not loaded · [x] Jaeger integration (OTLP/HTTP → Jaeger, queried via its API) · [x] OpenTelemetry instrumentation (span names fixed to route patterns)
 - [~] Incident history — breaker/status timeline per endpoint from the audit log
 - [x] Failure diagnostics — attempt outcome, status, duration, error, 2 KB response, signature headers
 - [x] SSE integration where justified — evaluated, not justified for v1 (TECHNICAL_IMPROVEMENTS.md)
 - [x] 3D architecture visualization ADR — ADR-0010 (declined) · [x] 3D implementation if approved — not applicable
-- [ ] Visualization performance testing (Lighthouse not available here)
+- [x] Visualization performance testing — Lighthouse on chart pages (Overview, Endpoint detail) + bundle analysis (benchmarks/frontend.md)
 
-## PHASE 6 — SECURITY & RELIABILITY (12/15)
+## PHASE 6 — SECURITY & RELIABILITY (13/15)
 - [x] SSRF protection · [x] DNS rebinding protection (dial-time control) · [x] Tenant isolation · [x] Database integrity (tenant-aware FK, guarded writes)
 - [x] API security (CSRF double-submit, security headers, hidden internals) · [x] Secret encryption · [x] API key hashing · [x] RBAC verification · [x] Audit logging
 - [x] Rate-limit testing · [x] Replay idempotency · [x] Worker crash recovery
-- [?] Database backup — nightly `pg_dump` service written; not run · [ ] Restore testing
+- [?] Database backup — `pg_dump -Fc` procedure verified; the scheduled Compose service has not run · [x] Restore testing — pg_restore round trip, all row counts and 40 partitions match
 - [x] Dependency vulnerability scanning — `govulncheck ./...`: No vulnerabilities found; `pnpm audit --prod`: No known vulnerabilities found
 
-## PHASE 7 — TESTING & PERFORMANCE (12/14)
+## PHASE 7 — TESTING & PERFORMANCE (14/14)
 - [x] Go unit tests · [x] Backend integration tests · [x] Frontend unit tests (32) · [x] API contract tests (45/45)
-- [x] Playwright E2E tests (13/13 against the real Go stack) · [x] Security tests (SSRF, cross-tenant, RBAC, CSRF, refresh reuse, XSS rendering)
+- [x] Playwright E2E tests (17/17 against the real Go stack) · [x] Security tests (SSRF, cross-tenant, RBAC, CSRF, refresh reuse, XSS rendering)
 - [x] Load testing · [x] k6 benchmarks (`docs/benchmarks/README.md`)
-- [ ] Lighthouse audit · [ ] Bundle analysis
+- [x] Lighthouse audit — desktop 100 on all pages; mobile Overview 91, Endpoint detail 88 (was 56) · [x] Bundle analysis — `next analyze`: form routes 458 → 354 KiB, endpoint detail 463 → 287 KiB
 - [x] Database query optimization — partial index: **4.0 ms vs 486.8 ms** (2 M rows)
 - [x] Accessibility audit · [x] Production build verification (`go build`, `next build`) · [x] Regression testing (full suites rerun after every fix)
 
@@ -132,6 +132,16 @@ go vet, gofmt clean · govulncheck: No vulnerabilities found · pnpm audit --pro
 
 Key measurements: see `docs/benchmarks/README.md` (claim query 4.0 ms vs 486.8 ms; ingest 344 req/s avg, p95 72 ms, 0 errors; e2e lag p50 8 ms / p95 14 ms at 300 deliveries/s; failure isolation: healthy p50 unchanged, p95 noise-dominated on the laptop).
 
+### 2026-12-13 additions
+
+```
+scripts/trace-check.sh          TRACE OK: hookline-api server POST /v1/apps/{app_id}/messages -> hookline-worker deliver -> client POST
+scripts/chaos-pg-restart.sh     accepted=1414 in_db=1414 delivered=1414 duplicates=1; 366 x 503 (366 with Retry-After), 0 other; CHAOS OK
+pg_dump/pg_restore              every table MATCH, 40 partitions restored
+go test -race -tags=integration ./...   all ok; contract: 46/46 operations exercised and validated
+apps/web: vitest 32/32 · playwright 17/17 · lighthouse (mobile) overview 91, endpoint 88; desktop 100
+```
+
 ## Bugs found by tests (interview material)
 
 1. **pgx enum arrays** — replay requests returned 500 because `task_status[]` was unknown to pgx → register enum + array types on every pool connection.
@@ -139,7 +149,9 @@ Key measurements: see `docs/benchmarks/README.md` (claim query 4.0 ms vs 486.8 m
 3. **Janitor zero retention** — kill -9 test intermittently showed 29/30 tasks: a zero `Retention` meant "keep nothing" → safe defaults + unit test.
 4. **Replay default window** — `datetime-local` minute precision excluded the current minute (preview showed 0) → round the end up.
 5. **Accessibility** — axe found `aria-hidden-focus` (Recharts focus layer), `aria-required-children` (JSON tree role), `link-in-text-block` (colour-only links) and a 296 px overflow on `/system` at 390 px → all fixed and re-verified.
-6. **Failure isolation hypothesis** — bulk deferral did not move p95; interleaved repeats showed p95 noise exceeds the effect on a shared laptop, so no improvement is claimed.
+6. **Span names with raw paths** — Jaeger showed `POST /v1/apps/<uuid>/messages`: otelhttp names spans before routing → renamed to the route pattern in the wrappers.
+7. **Layout shift + oversized bundles** — Lighthouse mobile 56 on endpoint detail (CLS 0.305, TBT 1.9 s); `next analyze` found 132 KiB of zod and form code on read-only pages → code-splitting, height-matched skeletons, `zod/mini`.
+8. **Failure isolation hypothesis** — bulk deferral did not move p95; interleaved repeats showed p95 noise exceeds the effect on a shared laptop, so no improvement is claimed.
 
 ## Final technical audit
 
@@ -161,4 +173,4 @@ Key measurements: see `docs/benchmarks/README.md` (claim query 4.0 ms vs 486.8 m
 1. Docker → `make up`; `TEST_REDIS_URL` integration run; chaos scripts; flip the `[?]` Redis/Compose items.
 2. GitHub → push (with approval) → CI green → branch protection.
 3. VM → deploy, restore test, Jaeger trace, Lighthouse, re-run k6 on the VM, record demo video.
-4. Message export; e2e coverage for the command palette and dark theme.
+4. Separate analytics page and incident list (currently per-endpoint timelines and the overview chart).

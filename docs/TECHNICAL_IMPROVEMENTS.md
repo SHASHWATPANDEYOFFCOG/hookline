@@ -14,3 +14,7 @@
 | Tenant quotas | Designed | Per-tenant publish token bucket keyed by tenant id (reuse `ratelimit`) |
 | Object storage for attempt archives | Designed | Export monthly attempt partitions to Parquet before dropping |
 | Motion / R3F / Drei | Not adopted | ADR-0010 |
+| zod/mini instead of the classic zod barrel | **Adopted** | 132 → 28 KiB compressed on every form page (next analyze) |
+| Code-split endpoint tabs, Recharts, cmdk; height-matched skeletons | **Adopted** | Endpoint detail mobile Lighthouse 56 → 79–88, CLS 0.305 → ≈0.05 |
+| Route-pattern span names | **Adopted** (bug fix) | Raw-path span names were unbounded cardinality |
+| Streaming message export | **Adopted** | Keyset pages of 1,000, flat memory, audited |

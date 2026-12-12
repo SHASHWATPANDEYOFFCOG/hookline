@@ -88,6 +88,24 @@ BenchmarkSign-12  488312  2457 ns/op  720 B/op  14 allocs/op
 2. **Co-location** — PostgreSQL, k6 and workers share 6 cores; extra workers increase contention (section 4). Next step is measuring on a VM with the database separate.
 3. **Delivery capacity vs ingest** — ingest outpaces delivery above ~300 publishes/s × 3 endpoints here; the k6 run shows the backlog growing, which is exactly what `hookline_tasks_pending` and the runbook alert on.
 
+## 6. Chaos: PostgreSQL restart under load
+
+`scripts/chaos-pg-restart.sh` — publishes at 50 msg/s for 40 s and restarts PostgreSQL (`pg_ctl restart -m fast`, ~13 s outage) after 12 s. Raw: [`raw/chaos-pg-restart.txt`](raw/chaos-pg-restart.txt).
+
+| Accepted (202) | 503 during outage | of which with Retry-After | Other statuses (incl. 500) | Accepted found in DB | Delivered | Duplicates |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1,414 | 366 | 366 | 0 | 1,414 | 1,414 | 1 |
+
+The worker logged 6 claim back-offs and 9 result-write retries and recovered without restart. Matches the spec: "API returns 503 with Retry-After; workers back off and reconnect via pgx pool; no data loss after commit".
+
+## 7. Backup and restore
+
+`pg_dump -Fc` of the chaos database (0.7 s, 355,853 bytes) restored with `pg_restore` into a new database (1.6 s): every table's row count matches and all 40 partitions are recreated. Raw: [`raw/backup-restore.txt`](raw/backup-restore.txt). (The scheduled Compose `backup` service uses the same command but has not run yet: no Docker.)
+
+## 8. End-to-end tracing
+
+`scripts/trace-check.sh` against Jaeger 2.23 (native binary): a producer-supplied W3C `traceparent` yields one trace containing `hookline-api` server span `POST /v1/apps/{app_id}/messages` → `hookline-worker` `deliver` → client `POST` to the receiver. Found and fixed on the way: server spans were named with raw paths (one name per app id).
+
 ## Frontend
 
-Accessibility: axe (WCAG 2.0/2.1 A and AA) reports **0 violations on 12 routes at 1440 px and 390 px**, and no route overflows horizontally at 1440, 768 or 390 px (Playwright suite, 13/13 passing). Lighthouse was not run (no Lighthouse CLI in this environment); see docs/PROGRESS.md.
+See [frontend.md](frontend.md): Lighthouse before/after (endpoint detail mobile 56 → 79–88, desktop 100), bundle composition, and axe/responsive results.
