@@ -5,11 +5,24 @@
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc",
+    "prepare": "tsc",
     "test": "node --test test/*.test.ts"
   },
-  "engines": { "node": ">=22.6" },
+  "devDependencies": {
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SHASHWATPANDEYOFFCOG/hookline.git",
+    "directory": "sdk/verify-ts"
+  },
   "license": "MIT"
 }

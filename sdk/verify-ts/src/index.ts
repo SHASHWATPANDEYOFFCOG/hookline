@@ -27,7 +27,7 @@ function header(h: VerifyOptions["headers"], name: string): string {
   return Array.isArray(v) ? (v[0] ?? "") : (v ?? "");
 }
 
-function b64decode(s: string): Uint8Array {
+function b64decode(s: string): Uint8Array<ArrayBuffer> {
   const bin = atob(s);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -61,10 +61,10 @@ export async function verifyWebhook(opts: VerifyOptions): Promise<string> {
         return null;
       }
     })
-    .filter((s): s is Uint8Array => s !== null);
+    .filter((s): s is Uint8Array<ArrayBuffer> => s !== null);
 
   for (const secret of opts.secrets) {
-    let raw: Uint8Array;
+    let raw: Uint8Array<ArrayBuffer>;
     try {
       raw = b64decode(secret.replace(/^whsec_/, ""));
     } catch {
