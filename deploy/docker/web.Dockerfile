@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1.7
 # The build output is platform-independent JavaScript (the console does not use next/image,
 # so no native module runs in production), so the build stage runs once on the build host's
-# platform and only the runtime stage is per-architecture. Debian (glibc) matches the
-# distroless runtime below.
-FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS build
+# platform and only the runtime stage is per-architecture. Debian 13 (glibc) matches the
+# distroless runtime below; the Debian 12 distroless images are no longer rebuilt, so they
+# fell behind on glibc and OpenSSL security fixes (caught by the image scan in CI).
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS build
 WORKDIR /repo
 COPY docs/api/openapi.yaml docs/api/openapi.yaml
 COPY apps/web/package.json apps/web/pnpm-lock.yaml apps/web/pnpm-workspace.yaml apps/web/
@@ -15,7 +16,7 @@ ARG API_ORIGIN=http://api:8080
 ENV NEXT_OUTPUT=standalone API_ORIGIN=${API_ORIGIN} NEXT_TELEMETRY_DISABLED=1
 RUN cd apps/web && pnpm build
 
-FROM gcr.io/distroless/nodejs24-debian12:nonroot
+FROM gcr.io/distroless/nodejs24-debian13:nonroot
 WORKDIR /app
 COPY --from=build /repo/apps/web/.next/standalone ./
 COPY --from=build /repo/apps/web/.next/static ./.next/static
