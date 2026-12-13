@@ -208,7 +208,7 @@ importers:
         version: 1.4.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@scalar/api-reference-react':
         specifier: ^0.9.104
-        version: 0.9.104(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(react@19.3.1)(rolldown@1.4.0)(tailwindcss@4.3.3)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
+        version: 0.9.104(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(react@19.3.1)(rolldown@1.4.0)(tailwindcss@4.3.5)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
@@ -301,8 +301,8 @@ importers:
         specifier: ^13.8.0
         version: 13.8.0
       tailwindcss:
-        specifier: 4.3.3
-        version: 4.3.3
+        specifier: 4.3.5
+        version: 4.3.5
       typescript:
         specifier: ^5
         version: 5.9.3
@@ -4275,6 +4275,9 @@ packages:
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
 
+  tailwindcss@4.3.5:
+    resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
+
   tapable@2.3.6:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
@@ -5116,9 +5119,9 @@ snapshots:
 
   '@formatjs/icu-skeleton-parser@2.1.13': {}
 
-  '@headlessui/tailwindcss@0.2.2(tailwindcss@4.3.3)':
+  '@headlessui/tailwindcss@0.2.2(tailwindcss@4.3.5)':
     dependencies:
-      tailwindcss: 4.3.3
+      tailwindcss: 4.3.5
 
   '@headlessui/vue@1.7.23(vue@3.5.47(typescript@5.9.3))':
     dependencies:
@@ -5857,11 +5860,11 @@ snapshots:
 
   '@rtsao/scc@1.1.0': {}
 
-  '@scalar/agent-chat@0.12.66(tailwindcss@4.3.3)(typescript@5.9.3)(zod@4.6.7)':
+  '@scalar/agent-chat@0.12.66(tailwindcss@4.3.5)(typescript@5.9.3)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/vue': 4.0.191(vue@3.5.47(typescript@5.9.3))(zod@4.6.7)
-      '@scalar/api-client': 3.32.0(tailwindcss@4.3.3)(typescript@5.9.3)
-      '@scalar/components': 0.38.2(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/api-client': 3.32.0(tailwindcss@4.3.5)(typescript@5.9.3)
+      '@scalar/components': 0.38.2(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/helpers': 0.21.2
       '@scalar/icons': 0.7.13(typescript@5.9.3)
       '@scalar/json-magic': 0.24.4
@@ -5889,19 +5892,19 @@ snapshots:
       - typescript
       - zod
 
-  '@scalar/api-client@3.32.0(tailwindcss@4.3.3)(typescript@5.9.3)':
+  '@scalar/api-client@3.32.0(tailwindcss@4.3.5)(typescript@5.9.3)':
     dependencies:
-      '@headlessui/tailwindcss': 0.2.2(tailwindcss@4.3.3)
+      '@headlessui/tailwindcss': 0.2.2(tailwindcss@4.3.5)
       '@headlessui/vue': 1.7.23(vue@3.5.47(typescript@5.9.3))
       '@internationalized/date': 3.12.4
-      '@scalar/blocks': 0.13.0(tailwindcss@4.3.3)(typescript@5.9.3)
-      '@scalar/components': 0.38.2(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/blocks': 0.13.0(tailwindcss@4.3.5)(typescript@5.9.3)
+      '@scalar/components': 0.38.2(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/helpers': 0.21.2
       '@scalar/icons': 0.7.13(typescript@5.9.3)
       '@scalar/localization': 0.2.20(typescript@5.9.3)
       '@scalar/oas-utils': 0.20.35(typescript@5.9.3)
       '@scalar/openapi-types': 0.9.10
-      '@scalar/sidebar': 0.13.10(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/sidebar': 0.13.10(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/snippetz': 0.12.0
       '@scalar/themes': 0.23.0
       '@scalar/types': 0.36.0
@@ -5929,9 +5932,9 @@ snapshots:
       - tailwindcss
       - typescript
 
-  '@scalar/api-reference-react@0.9.104(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(react@19.3.1)(rolldown@1.4.0)(tailwindcss@4.3.3)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
+  '@scalar/api-reference-react@0.9.104(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(react@19.3.1)(rolldown@1.4.0)(tailwindcss@4.3.5)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
-      '@scalar/api-reference': 1.88.0(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(rolldown@1.4.0)(tailwindcss@4.3.3)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
+      '@scalar/api-reference': 1.88.0(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(rolldown@1.4.0)(tailwindcss@4.3.5)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@scalar/types': 0.36.0
       react: 19.3.1
     transitivePeerDependencies:
@@ -5960,21 +5963,21 @@ snapshots:
       - webpack
       - zod
 
-  '@scalar/api-reference@1.88.0(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(rolldown@1.4.0)(tailwindcss@4.3.3)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
+  '@scalar/api-reference@1.88.0(@oxc-project/types@0.161.0)(lightningcss@1.32.0)(rolldown@1.4.0)(tailwindcss@4.3.5)(typescript@5.9.3)(vite@8.4.2(@types/node@20.19.43)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
       '@headlessui/vue': 1.7.23(vue@3.5.47(typescript@5.9.3))
-      '@scalar/agent-chat': 0.12.66(tailwindcss@4.3.3)(typescript@5.9.3)(zod@4.6.7)
-      '@scalar/api-client': 3.32.0(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/agent-chat': 0.12.66(tailwindcss@4.3.5)(typescript@5.9.3)(zod@4.6.7)
+      '@scalar/api-client': 3.32.0(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/asyncapi-to-markdown': 0.2.22(typescript@5.9.3)
-      '@scalar/blocks': 0.13.0(tailwindcss@4.3.3)(typescript@5.9.3)
-      '@scalar/components': 0.38.2(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/blocks': 0.13.0(tailwindcss@4.3.5)(typescript@5.9.3)
+      '@scalar/components': 0.38.2(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/helpers': 0.21.2
       '@scalar/icons': 0.7.13(typescript@5.9.3)
       '@scalar/localization': 0.2.20(typescript@5.9.3)
       '@scalar/markdown': 0.2.1
       '@scalar/oas-utils': 0.20.35(typescript@5.9.3)
       '@scalar/schemas': 0.24.0
-      '@scalar/sidebar': 0.13.10(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/sidebar': 0.13.10(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/snippetz': 0.12.0
       '@scalar/themes': 0.23.0
       '@scalar/types': 0.36.0
@@ -6032,10 +6035,10 @@ snapshots:
     dependencies:
       '@scalar/helpers': 0.21.2
 
-  '@scalar/blocks@0.13.0(tailwindcss@4.3.3)(typescript@5.9.3)':
+  '@scalar/blocks@0.13.0(tailwindcss@4.3.5)(typescript@5.9.3)':
     dependencies:
       '@headlessui/vue': 1.7.23(vue@3.5.47(typescript@5.9.3))
-      '@scalar/components': 0.38.2(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/components': 0.38.2(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/helpers': 0.21.2
       '@scalar/icons': 0.7.13(typescript@5.9.3)
       '@scalar/json-magic': 0.24.4
@@ -6060,11 +6063,11 @@ snapshots:
       - tailwindcss
       - typescript
 
-  '@scalar/components@0.38.2(tailwindcss@4.3.3)(typescript@5.9.3)':
+  '@scalar/components@0.38.2(tailwindcss@4.3.5)(typescript@5.9.3)':
     dependencies:
       '@floating-ui/utils': 0.2.12
       '@floating-ui/vue': 2.0.1(vue@3.5.47(typescript@5.9.3))
-      '@headlessui/tailwindcss': 0.2.2(tailwindcss@4.3.3)
+      '@headlessui/tailwindcss': 0.2.2(tailwindcss@4.3.5)
       '@headlessui/vue': 1.7.23(vue@3.5.47(typescript@5.9.3))
       '@scalar/helpers': 0.21.2
       '@scalar/highlight': 0.9.1
@@ -6172,9 +6175,9 @@ snapshots:
       '@scalar/types': 0.36.0
       '@scalar/validation': 0.6.9
 
-  '@scalar/sidebar@0.13.10(tailwindcss@4.3.3)(typescript@5.9.3)':
+  '@scalar/sidebar@0.13.10(tailwindcss@4.3.5)(typescript@5.9.3)':
     dependencies:
-      '@scalar/components': 0.38.2(tailwindcss@4.3.3)(typescript@5.9.3)
+      '@scalar/components': 0.38.2(tailwindcss@4.3.5)(typescript@5.9.3)
       '@scalar/helpers': 0.21.2
       '@scalar/icons': 0.7.13(typescript@5.9.3)
       '@scalar/themes': 0.23.0
@@ -9380,6 +9383,8 @@ snapshots:
   tailwind-merge@3.7.3: {}
 
   tailwindcss@4.3.3: {}
+
+  tailwindcss@4.3.5: {}
 
   tapable@2.3.6: {}
 
