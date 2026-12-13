@@ -1,5 +1,7 @@
 # Hookline
 
+[![ci](https://github.com/SHASHWATPANDEYOFFCOG/hookline/actions/workflows/ci.yml/badge.svg)](https://github.com/SHASHWATPANDEYOFFCOG/hookline/actions/workflows/ci.yml)
+
 **Reliable webhook delivery for SaaS products.** Publish an event once; Hookline stores it, fans it out to every subscribed endpoint, signs each request (Standard Webhooks), retries failures with jittered backoff, protects struggling receivers with rate limits and circuit breakers, and lets operators inspect and replay every delivery.
 
 > Live demo and 2-minute video: **not yet published** (deployment pending a VM; see [Status](#status-and-limitations)).
@@ -27,6 +29,10 @@ Four Go binaries from one module (`api`, `worker`, `janitor`, `chaos-receiver`) 
 
 ## Quick start
 
+```bash
+git clone https://github.com/SHASHWATPANDEYOFFCOG/hookline.git && cd hookline
+```
+
 **With Docker** (blocked on the build machine, so this path has not been run yet):
 
 ```bash
@@ -53,7 +59,12 @@ curl -X POST localhost:8080/v1/apps/$APP/messages \
 # 202 {"id":"…","event_type":"invoice.paid","tasks_created":3,"created_at":"…"}
 ```
 
-Verify on the receiving side with [`sdk/verify-go`](sdk/verify-go) or [`sdk/verify-ts`](sdk/verify-ts).
+Verify on the receiving side with the Go or TypeScript helper ([install and usage](sdk/README.md)):
+
+```bash
+go get github.com/SHASHWATPANDEYOFFCOG/hookline/sdk/verify-go@main
+pnpm add "github:SHASHWATPANDEYOFFCOG/hookline#path:sdk/verify-ts"
+```
 
 ## Feature status
 

@@ -164,7 +164,7 @@ scripts/observability-check.sh  targets api/worker/janitor up; 11/12 panel queri
 | API | Spec-first contract enforced by tests in both directions. |
 | Frontend | Real-data-only console; a11y and responsiveness verified by automation. |
 | Operations | Metrics, dashboard, runbooks, backups and CI/CD written; execution blocked by environment. |
-| Technical debt | 3 React-Compiler opt-outs (TanStack Table, RHF `watch`); hand-written TS API types; no message export; no tenant-fair claiming; Lighthouse/bundle analysis not run. |
+| Technical debt | 3 React-Compiler opt-outs (TanStack Table, RHF `watch`); hand-written TS API types; no tenant-fair claiming. |
 
 ## Production-readiness assessment
 
