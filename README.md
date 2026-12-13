@@ -68,12 +68,13 @@ Verify on the receiving side with [`sdk/verify-go`](sdk/verify-go) or [`sdk/veri
 | Per-endpoint token bucket and circuit breaker (Redis Lua, local fallback), per-endpoint in-flight cap, auto-disable | **Implemented and tested** in-process and on miniredis; real Redis 8 run pending |
 | SSRF defence (create-time and dial-time IP checks, no redirects) | **Implemented and tested** |
 | Replay jobs (1,000-task chunks, crash-resumable), audit log, partition maintenance and retention | **Implemented and tested** |
-| OpenAPI contract with kin-openapi contract tests (46/46 operations) and Scalar docs | **Implemented and tested** |
+| OpenAPI contract with kin-openapi contract tests (48/48 operations) and Scalar docs | **Implemented and tested** |
 | Message export (NDJSON/CSV, streamed, admin-only, audited) | **Implemented and tested** |
-| Operations console (overview, apps, endpoint detail, messages, fan-out timeline, settings, command palette, shortcuts, dark/light) | **Implemented and tested** (17 Playwright tests; axe on 12 routes in light at 2 widths and in dark; no overflow at 3 widths; Lighthouse desktop 100) |
+| Operations console (overview, apps, endpoint detail, messages, fan-out timeline, settings, command palette, shortcuts, dark/light) | **Implemented and tested** (18 Playwright tests; axe on 13 routes in light at 2 widths and in dark; no overflow at 3 widths; Lighthouse desktop 100) |
 | Verify SDKs (Go, TypeScript) | **Implemented and tested** |
 | OpenTelemetry traces (api → task row → worker → HTTP client) in Jaeger | **Implemented and tested** (`scripts/trace-check.sh`) |
-| Prometheus metrics and Grafana dashboard | **Implemented** (metrics endpoint verified; dashboard not yet loaded in Grafana) |
+| Prometheus metrics and Grafana dashboard | **Implemented and tested** (`scripts/observability-check.sh`: Prometheus scrapes all binaries, Grafana loads the dashboard and queries Prometheus) |
+| Analytics page (endpoints ranked by failures, latency percentiles) and incident feed | **Implemented and tested** |
 | PostgreSQL restart under load (503 + Retry-After, no loss) and backup/restore | **Implemented and tested** (`scripts/chaos-pg-restart.sh`, pg_dump/pg_restore) |
 | Docker images, Compose (dev/prod), Caddy TLS, nightly backups, GitHub Actions CI/release/loadtest | **Implemented** (not yet executed: no Docker/GitHub in the build environment) |
 | Strict per-endpoint FIFO, tenant sharding / Kafka dispatch, consumer portal | **Designed only** |

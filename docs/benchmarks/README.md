@@ -106,6 +106,10 @@ The worker logged 6 claim back-offs and 9 result-write retries and recovered wit
 
 `scripts/trace-check.sh` against Jaeger 2.23 (native binary): a producer-supplied W3C `traceparent` yields one trace containing `hookline-api` server span `POST /v1/apps/{app_id}/messages` → `hookline-worker` `deliver` → client `POST` to the receiver. Found and fixed on the way: server spans were named with raw paths (one name per app id).
 
+## 9. Observability stack
+
+`scripts/observability-check.sh` with Prometheus 3.17 and Grafana 13.4 (native binaries) against the real api/worker/janitor under traffic that includes a failing endpoint: all three targets `up`; 11 of 12 dashboard panel queries return series (the Redis-fallback panel is empty because no Redis is configured, so nothing falls back); Grafana loads the provisioned dashboard (8 panels, folder "Hookline") and its datasource query returns live data. Raw: [`raw/observability-check.txt`](raw/observability-check.txt).
+
 ## Frontend
 
 See [frontend.md](frontend.md): Lighthouse before/after (endpoint detail mobile 56 → 79–88, desktop 100), bundle composition, and axe/responsive results.

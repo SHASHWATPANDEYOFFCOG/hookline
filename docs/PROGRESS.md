@@ -1,11 +1,11 @@
 # HOOKLINE — PROJECT EXECUTION TRACKER
 
-**Overall Progress:** 119 / 133 tasks verified (89%)
+**Overall Progress:** 122 / 133 tasks verified (92%)
 **Current Phase:** Phase 8 — deployment & final delivery (blocked on owner environment)
 **Current Task:** Waiting for Docker Desktop / GitHub remote / VM (see blockers)
-**Last Updated:** 2026-12-13 04:00 IST
+**Last Updated:** 2026-12-13 08:30 IST
 
-**PROJECT STATUS: NOT COMPLETE.** Everything that can run on this machine is implemented and verified. The remaining 14 items need Docker, Redis 8, a GitHub remote or a VM (11), or are partial by design (analytics page, incident history) or the demo video.
+**PROJECT STATUS: NOT COMPLETE.** Everything that can run on this machine is implemented and verified. All 11 remaining items need Docker, Redis 8, a GitHub remote or a VM (the demo video needs the public deployment).
 
 Legend: `[ ]` not started · `[~]` in progress / partial · `[x]` implemented **and verified in this session** · `[!]` blocked · `[?]` implemented, verification pending.
 
@@ -47,7 +47,7 @@ Go 1.27.5 · PostgreSQL 18.7 (portable, port 5432) · MinGW-w64 GCC 16.2 for `-r
 - [x] Create database migrations — 5 goose migrations.
 - [x] Configure sqlc.
 - [x] Configure goose — embedded; `api migrate`.
-- [x] Define API contracts — `docs/api/openapi.yaml`; **46/46 operations contract-tested**.
+- [x] Define API contracts — `docs/api/openapi.yaml`; **48/48 operations contract-tested**.
 - [x] Implement database connection management.
 - [x] Implement health checks.
 - [x] Verify migrations and database connectivity.
@@ -65,23 +65,23 @@ Go 1.27.5 · PostgreSQL 18.7 (portable, port 5432) · MinGW-w64 GCC 16.2 for `-r
 - [x] Replay jobs (2,500 tasks, crash after chunk 1, resume exact) · [x] Janitor implementation · [x] Chaos Receiver
 - [x] Delivery reliability tests — **kill -9 of the real worker binary: zero lost (4/4 runs, -race)**; graceful shutdown leaves no leases.
 
-## PHASE 4 — PREMIUM FRONTEND & UI/UX (22/23)
+## PHASE 4 — PREMIUM FRONTEND & UI/UX (23/23)
 - [x] Establish design tokens · [x] Implement dark theme (axe: 0 violations on all 12 routes in dark mode; persists across reload) · [x] Implement light theme · [x] Typography system
 - [x] Responsive application layout · [x] Premium sidebar · [x] Navigation system · [x] Global command palette (e2e: Ctrl+K → page, application, message id)
 - [x] Keyboard shortcuts (`g m`, `?` in e2e) · [x] Overview dashboard · [x] Applications page · [x] Endpoint management
 - [x] Message Explorer (filters, ID lookup, keyset pagination, NDJSON/CSV export — integration + e2e download) · [x] Message details · [x] Delivery timeline
-- [~] Analytics dashboard — overview outcome chart + per-endpoint success/latency charts; no separate analytics page
+- [x] Analytics dashboard — `/analytics`: tenant latency percentiles, outcomes over 24 h / 7 d, endpoints ranked by failures (integration + e2e + axe light/dark)
 - [x] Settings · [x] API documentation (Scalar from the tested contract) · [x] Loading states (e2e: skeletons visible while /v1/overview is delayed 1.5 s) · [x] Error states (unit) · [x] Empty states (e2e)
 - [x] Mobile responsiveness — no horizontal overflow on 12 routes at 390/768/1440 px
 - [x] Accessibility testing — **axe WCAG 2.0/2.1 A/AA: 0 violations on 12 routes at 1440 and 390 px** + login page
 
-## PHASE 5 — ADVANCED VISUALIZATION & OBSERVABILITY (13/15)
+## PHASE 5 — ADVANCED VISUALIZATION & OBSERVABILITY (15/15)
 - [x] Infrastructure topology visualization (2D, live from /readyz + overview; keyboard + list equivalent)
 - [x] Interactive message-flow visualization (fan-out timeline, attempt detail) · [x] Live delivery activity (10 s refresh) · [x] Endpoint health visualization
 - [x] Distributed tracing — `scripts/trace-check.sh`: one trace = api `POST /v1/apps/{app_id}/messages` → worker `deliver` → client POST (Jaeger 2.23)
-- [x] Prometheus metrics — all spec metric names served on `/metrics` (scraped locally)
-- [?] Grafana dashboards — JSON committed and provisioned; not loaded · [x] Jaeger integration (OTLP/HTTP → Jaeger, queried via its API) · [x] OpenTelemetry instrumentation (span names fixed to route patterns)
-- [~] Incident history — breaker/status timeline per endpoint from the audit log
+- [x] Prometheus metrics — Prometheus 3.17 scrapes api, worker and janitor (all targets up)
+- [x] Grafana dashboards — Grafana 13.4 loads the provisioned dashboard (8 panels) and queries Prometheus; 11/12 panel queries return live data (Redis fallback correctly empty without Redis) — `scripts/observability-check.sh` · [x] Jaeger integration (OTLP/HTTP → Jaeger, queried via its API) · [x] OpenTelemetry instrumentation (span names fixed to route patterns)
+- [x] Incident history — `/v1/incidents` feed (breaker, failing, auto-disable, 410) for every role, shown on `/analytics`; per-endpoint timeline on endpoint detail
 - [x] Failure diagnostics — attempt outcome, status, duration, error, 2 KB response, signature headers
 - [x] SSE integration where justified — evaluated, not justified for v1 (TECHNICAL_IMPROVEMENTS.md)
 - [x] 3D architecture visualization ADR — ADR-0010 (declined) · [x] 3D implementation if approved — not applicable
@@ -96,7 +96,7 @@ Go 1.27.5 · PostgreSQL 18.7 (portable, port 5432) · MinGW-w64 GCC 16.2 for `-r
 
 ## PHASE 7 — TESTING & PERFORMANCE (14/14)
 - [x] Go unit tests · [x] Backend integration tests · [x] Frontend unit tests (32) · [x] API contract tests (45/45)
-- [x] Playwright E2E tests (17/17 against the real Go stack) · [x] Security tests (SSRF, cross-tenant, RBAC, CSRF, refresh reuse, XSS rendering)
+- [x] Playwright E2E tests (18/18 against the real Go stack) · [x] Security tests (SSRF, cross-tenant, RBAC, CSRF, refresh reuse, XSS rendering)
 - [x] Load testing · [x] k6 benchmarks (`docs/benchmarks/README.md`)
 - [x] Lighthouse audit — desktop 100 on all pages; mobile Overview 91, Endpoint detail 88 (was 56) · [x] Bundle analysis — `next analyze`: form routes 458 → 354 KiB, endpoint detail 463 → 287 KiB
 - [x] Database query optimization — partial index: **4.0 ms vs 486.8 ms** (2 M rows)
@@ -138,8 +138,9 @@ Key measurements: see `docs/benchmarks/README.md` (claim query 4.0 ms vs 486.8 m
 scripts/trace-check.sh          TRACE OK: hookline-api server POST /v1/apps/{app_id}/messages -> hookline-worker deliver -> client POST
 scripts/chaos-pg-restart.sh     accepted=1414 in_db=1414 delivered=1414 duplicates=1; 366 x 503 (366 with Retry-After), 0 other; CHAOS OK
 pg_dump/pg_restore              every table MATCH, 40 partitions restored
-go test -race -tags=integration ./...   all ok; contract: 46/46 operations exercised and validated
-apps/web: vitest 32/32 · playwright 17/17 · lighthouse (mobile) overview 91, endpoint 88; desktop 100
+go test -race -tags=integration ./...   all ok; contract: 48/48 operations exercised and validated
+apps/web: vitest 32/32 · playwright 18/18 · lighthouse (mobile) overview 91, endpoint 88; desktop 100
+scripts/observability-check.sh  targets api/worker/janitor up; 11/12 panel queries return data; Grafana dashboard loaded (8 panels) and queries Prometheus
 ```
 
 ## Bugs found by tests (interview material)
@@ -173,4 +174,4 @@ apps/web: vitest 32/32 · playwright 17/17 · lighthouse (mobile) overview 91, e
 1. Docker → `make up`; `TEST_REDIS_URL` integration run; chaos scripts; flip the `[?]` Redis/Compose items.
 2. GitHub → push (with approval) → CI green → branch protection.
 3. VM → deploy, restore test, Jaeger trace, Lighthouse, re-run k6 on the VM, record demo video.
-4. Separate analytics page and incident list (currently per-endpoint timelines and the overview chart).
+4. Redis-outage chaos test (needs Redis) and re-measuring benchmarks on the VM.

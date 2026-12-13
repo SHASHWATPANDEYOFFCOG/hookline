@@ -45,4 +45,4 @@ Cold-cache JavaScript actually downloaded per route (`node e2e/bundle-report.mjs
 
 ## Accessibility and responsiveness (Playwright + axe)
 
-17/17 e2e tests pass. axe (WCAG 2.0/2.1 A and AA) reports **0 violations on all 12 console routes in the light theme at 1440 and 390 px and in the dark theme at 1280 px**, plus the login page; no route overflows horizontally at 1440, 768 or 390 px.
+18/18 e2e tests pass. axe (WCAG 2.0/2.1 A and AA) reports **0 violations on all 13 console routes in the light theme at 1440 and 390 px and in the dark theme at 1280 px**, plus the login page; no route overflows horizontally at 1440, 768 or 390 px.
