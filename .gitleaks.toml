@@ -1,0 +1,28 @@
+# gitleaks: default rules plus a narrow allowlist of values that are NOT secrets.
+# Each entry says why. Never add a real credential here; rotate it instead.
+title = "hookline"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Standard Webhooks specification test vector (github.com/standard-webhooks/standard-webhooks)"
+regexes = ['''whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw''']
+
+[[allowlists]]
+description = "Parser tests use example and malformed API keys on purpose"
+paths = ['''^internal/auth/auth_test\.go$''']
+
+[[allowlists]]
+description = "Throwaway local Grafana started by the observability check uses Grafana's default login"
+paths = ['''^scripts/observability-check\.sh$''']
+
+[[allowlists]]
+description = "Retired fixed keys from early local benchmark/e2e scripts (throwaway databases only); both scripts now generate random keys per run"
+regexes = [
+  '''YmVuY2gtand0LXNpZ25pbmcta2V5LTMyLWJ5dGVzLWxvbmc=''',
+  '''YmVuY2gtbWFzdGVyLWVuY3J5cHRpb24ta2V5LTMyYnk=''',
+  '''bench-jwt-signing-key-32-bytes-long''',
+  '''ZTJlLWp3dC1zaWduaW5nLWtleS0zMi1ieXRlcy1sb25nIQ==''',
+  '''ZTJlLW1hc3Rlci1lbmNyeXB0aW9uLWtleS0zMmJ5dGU=''',
+]

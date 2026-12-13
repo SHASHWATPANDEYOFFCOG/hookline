@@ -15,18 +15,25 @@ info:
     **Pagination** is keyset-based: pass `next_cursor` back as `cursor`. There is no `OFFSET`.
     **Versioning:** breaking changes go to `/v2`; additive fields may appear in `/v1`.
 servers:
-  - url: http://localhost:8080
+  - url: /
+    description: Same origin (the console proxies /v1 to the API); otherwise your API host, e.g. https://api.<your-domain>
 security:
   - bearer: []
 tags:
   - name: auth
+    description: Sign-up, login, refresh-token rotation and tenant switching
   - name: admin
+    description: API keys, members and the audit log
   - name: configuration
+    description: Applications, event types, endpoints and signing secrets
   - name: messages
+    description: Publishing, searching, exporting and inspecting deliveries
   - name: operations
+    description: Health, analytics, incidents, endpoint stats and replay jobs
 paths:
   /healthz:
     get:
+      operationId: getHealth
       tags: [operations]
       summary: Liveness
       security: []
@@ -34,6 +41,7 @@ paths:
         "200": { description: Alive, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
   /readyz:
     get:
+      operationId: getReadiness
       tags: [operations]
       summary: Readiness (PostgreSQL and Redis)
       security: []
@@ -43,6 +51,7 @@ paths:
 
   /v1/auth/signup:
     post:
+      operationId: signUp
       tags: [auth]
       summary: Create an account and its tenant (rate limited per IP)
       security: []
@@ -63,6 +72,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/auth/login:
     post:
+      operationId: logIn
       tags: [auth]
       summary: Log in (rate limited per IP and per email)
       security: []
@@ -83,6 +93,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/auth/refresh:
     post:
+      operationId: refreshSession
       tags: [auth]
       summary: Rotate the refresh token (HttpOnly cookie) and get a new access token
       description: Requires the `hl_refresh` cookie and the `X-CSRF-Token` header matching the `hl_csrf` cookie. Reusing a revoked refresh token revokes its whole family.
@@ -94,6 +105,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/auth/logout:
     post:
+      operationId: logOut
       tags: [auth]
       summary: Revoke the refresh-token family and clear cookies
       security: []
@@ -104,6 +116,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/auth/switch-tenant:
     post:
+      operationId: switchTenant
       tags: [auth]
       summary: Start a session in another tenant you belong to
       requestBody:
@@ -120,6 +133,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/me:
     get:
+      operationId: getMe
       tags: [auth]
       summary: Current user, current tenant and role, and all memberships
       responses:
@@ -128,12 +142,14 @@ paths:
 
   /v1/api-keys:
     get:
+      operationId: listApiKeys
       tags: [admin]
       summary: List API keys (admin)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ApiKeyPage" } } } }
         default: { $ref: "#/components/responses/Problem" }
     post:
+      operationId: createApiKey
       tags: [admin]
       summary: Create an API key; the secret is returned exactly once (admin)
       requestBody:
@@ -155,6 +171,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/api-keys/{id}:
     delete:
+      operationId: revokeApiKey
       tags: [admin]
       summary: Revoke an API key (admin)
       parameters: [{ $ref: "#/components/parameters/Id" }]
@@ -164,12 +181,14 @@ paths:
 
   /v1/members:
     get:
+      operationId: listMembers
       tags: [admin]
       summary: List members (owner)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MemberPage" } } } }
         default: { $ref: "#/components/responses/Problem" }
     post:
+      operationId: addMember
       tags: [admin]
       summary: Add an existing Hookline account as a member (owner)
       requestBody:
@@ -189,6 +208,7 @@ paths:
   /v1/members/{user_id}:
     parameters: [{ name: user_id, in: path, required: true, schema: { type: string, format: uuid } }]
     patch:
+      operationId: updateMemberRole
       tags: [admin]
       summary: Change a member's role (owner; the last owner cannot be demoted)
       requestBody:
@@ -212,6 +232,7 @@ paths:
                 properties: { user_id: { type: string, format: uuid }, role: { $ref: "#/components/schemas/Role" } }
         default: { $ref: "#/components/responses/Problem" }
     delete:
+      operationId: removeMember
       tags: [admin]
       summary: Remove a member (owner; the last owner cannot be removed)
       responses:
@@ -220,12 +241,14 @@ paths:
 
   /v1/event-types:
     get:
+      operationId: listEventTypes
       tags: [configuration]
       summary: List event types (viewer)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EventTypePage" } } } }
         default: { $ref: "#/components/responses/Problem" }
     post:
+      operationId: createEventType
       tags: [configuration]
       summary: Define an event type (developer)
       requestBody:
@@ -244,6 +267,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/event-types/{id}:
     patch:
+      operationId: archiveEventType
       tags: [configuration]
       summary: Archive or unarchive an event type (developer)
       parameters: [{ $ref: "#/components/parameters/Id" }]
@@ -258,6 +282,7 @@ paths:
 
   /v1/apps:
     get:
+      operationId: listApps
       tags: [configuration]
       summary: List applications with endpoint counts and 24 h success rate (viewer)
       parameters:
@@ -268,6 +293,7 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/AppPage" } } } }
         default: { $ref: "#/components/responses/Problem" }
     post:
+      operationId: createApp
       tags: [configuration]
       summary: Create an application (developer)
       requestBody: { $ref: "#/components/requestBodies/AppInput" }
@@ -277,12 +303,14 @@ paths:
   /v1/apps/{app_id}:
     parameters: [{ $ref: "#/components/parameters/AppId" }]
     get:
+      operationId: getApp
       tags: [configuration]
       summary: Read an application (viewer)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/App" } } } }
         default: { $ref: "#/components/responses/Problem" }
     patch:
+      operationId: updateApp
       tags: [configuration]
       summary: Update an application (developer)
       requestBody: { $ref: "#/components/requestBodies/AppInput" }
@@ -290,6 +318,7 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/App" } } } }
         default: { $ref: "#/components/responses/Problem" }
     delete:
+      operationId: deleteApp
       tags: [configuration]
       summary: Delete an application and its endpoints (developer)
       responses:
@@ -299,12 +328,14 @@ paths:
   /v1/apps/{app_id}/endpoints:
     parameters: [{ $ref: "#/components/parameters/AppId" }]
     get:
+      operationId: listEndpoints
       tags: [configuration]
       summary: List endpoints (viewer)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EndpointPage" } } } }
         default: { $ref: "#/components/responses/Problem" }
     post:
+      operationId: createEndpoint
       tags: [configuration]
       summary: Create an endpoint; the URL is validated and SSRF-checked (developer)
       requestBody: { $ref: "#/components/requestBodies/EndpointInput" }
@@ -314,12 +345,14 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     get:
+      operationId: getEndpoint
       tags: [configuration]
       summary: Read an endpoint (viewer)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
         default: { $ref: "#/components/responses/Problem" }
     patch:
+      operationId: updateEndpoint
       tags: [configuration]
       summary: Update an endpoint; `event_type_filter` null or [] means all events (developer)
       requestBody: { $ref: "#/components/requestBodies/EndpointInput" }
@@ -327,6 +360,7 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Endpoint" } } } }
         default: { $ref: "#/components/responses/Problem" }
     delete:
+      operationId: deleteEndpoint
       tags: [configuration]
       summary: Delete an endpoint (developer)
       responses:
@@ -335,6 +369,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/rotate-secret:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     post:
+      operationId: rotateEndpointSecret
       tags: [configuration]
       summary: New signing secret; the previous one keeps signing for 24 h (admin)
       responses:
@@ -353,6 +388,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/secret:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     get:
+      operationId: revealEndpointSecret
       tags: [configuration]
       summary: Reveal the current signing secret (admin, audited)
       responses:
@@ -380,6 +416,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/pause:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     post:
+      operationId: pauseEndpoint
       tags: [configuration]
       summary: Pause deliveries; tasks are kept and deferred (developer)
       responses:
@@ -388,6 +425,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/resume:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     post:
+      operationId: resumeEndpoint
       tags: [configuration]
       summary: Resume a paused or disabled endpoint (developer)
       responses:
@@ -396,6 +434,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/test:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     post:
+      operationId: sendTestEvent
       tags: [configuration]
       summary: Send a hookline.test event to this endpoint only (developer)
       responses:
@@ -415,6 +454,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/stats:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     get:
+      operationId: getEndpointStats
       tags: [operations]
       summary: Success rate, latency percentiles, breaker state, task counts and time series (viewer)
       parameters:
@@ -425,6 +465,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/replay:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     post:
+      operationId: createReplayJob
       tags: [operations]
       summary: Replay tasks in a time range by status (developer)
       requestBody:
@@ -445,6 +486,7 @@ paths:
   /v1/apps/{app_id}/endpoints/{ep_id}/replay/preview:
     parameters: [{ $ref: "#/components/parameters/AppId" }, { $ref: "#/components/parameters/EpId" }]
     get:
+      operationId: previewReplay
       tags: [operations]
       summary: Count the tasks a replay would copy (viewer)
       parameters:
@@ -462,6 +504,7 @@ paths:
   /v1/apps/{app_id}/messages:
     parameters: [{ $ref: "#/components/parameters/AppId" }]
     post:
+      operationId: publishMessage
       tags: [messages]
       summary: Publish an event (developer role or scope messages:write)
       description: |
@@ -488,6 +531,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/PublishResult" } } }
         default: { $ref: "#/components/responses/Problem" }
     get:
+      operationId: listAppMessages
       tags: [messages]
       summary: Search an application's messages (viewer or messages:read)
       parameters:
@@ -501,6 +545,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/messages:
     get:
+      operationId: listMessages
       tags: [messages]
       summary: Search messages across the tenant (viewer or messages:read)
       parameters:
@@ -515,6 +560,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/messages/export:
     get:
+      operationId: exportMessages
       tags: [messages]
       summary: Export messages with payloads as NDJSON or CSV (admin, or API key with messages:read; audited)
       description: |
@@ -540,6 +586,7 @@ paths:
   /v1/messages/{msg_id}:
     parameters: [{ $ref: "#/components/parameters/MsgId" }]
     get:
+      operationId: getMessage
       tags: [messages]
       summary: A message with its delivery tasks across endpoints (viewer)
       responses:
@@ -548,6 +595,7 @@ paths:
   /v1/messages/{msg_id}/attempts:
     parameters: [{ $ref: "#/components/parameters/MsgId" }]
     get:
+      operationId: listMessageAttempts
       tags: [messages]
       summary: Every attempt for a message (viewer)
       responses:
@@ -556,6 +604,7 @@ paths:
   /v1/endpoints/{ep_id}/attempts:
     parameters: [{ $ref: "#/components/parameters/EpId" }]
     get:
+      operationId: listEndpointAttempts
       tags: [messages]
       summary: Endpoint attempt log (viewer)
       parameters:
@@ -567,6 +616,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/replay-jobs/{id}:
     get:
+      operationId: getReplayJob
       tags: [operations]
       summary: Replay progress (viewer)
       parameters: [{ $ref: "#/components/parameters/Id" }]
@@ -575,6 +625,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/audit-log:
     get:
+      operationId: listAuditLog
       tags: [admin]
       summary: Tenant audit log (admin)
       parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
@@ -583,6 +634,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/overview:
     get:
+      operationId: getOverview
       tags: [operations]
       summary: Tenant health for the Overview screen (viewer)
       responses:
@@ -591,6 +643,7 @@ paths:
 
   /v1/analytics:
     get:
+      operationId: getAnalytics
       tags: [operations]
       summary: Tenant delivery analytics, endpoints ranked by failures (viewer)
       parameters:
@@ -600,6 +653,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/incidents:
     get:
+      operationId: listIncidents
       tags: [operations]
       summary: Delivery incidents (breaker changes, failing, auto-disable, 410) for every role (viewer)
       parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
@@ -862,7 +916,7 @@ components:
         status: { $ref: "#/components/schemas/TaskStatus" }
         attempt_count: { type: integer }
         next_attempt_at: { type: string, format: date-time }
-        last_outcome: { allOf: [{ $ref: "#/components/schemas/Outcome" }], nullable: true }
+        last_outcome: { type: string, nullable: true, enum: [success, http_4xx, http_5xx, timeout, connection_error, dns_error, tls_error, ssrf_blocked] }
         last_status_code: { type: integer, nullable: true }
         replay_of: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }

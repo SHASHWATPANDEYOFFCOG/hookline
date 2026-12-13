@@ -7,9 +7,10 @@ cd "$(dirname "$0")/.."
 SCENARIO=${1:-ingest}; WORKERS=${2:-1}; RATE=${3:-100}; DURATION=${4:-60s}; ENDPOINTS=${5:-3}
 DB=hookline_bench_run
 export PGPASSWORD=hookline
+key() { node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"; }
 psql -h localhost -U hookline -d postgres -qc "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB" >/dev/null
 export DATABASE_URL="postgres://hookline:hookline@localhost:5432/$DB?sslmode=disable" HOOKLINE_ENV=development REDIS_URL="${REDIS_URL:-}" \
-  JWT_SIGNING_KEY=YmVuY2gtand0LXNpZ25pbmcta2V5LTMyLWJ5dGVzLWxvbmc= MASTER_ENCRYPTION_KEY=YmVuY2gtbWFzdGVyLWVuY3J5cHRpb24ta2V5LTMyYnk= \
+  JWT_SIGNING_KEY="$(key)" MASTER_ENCRYPTION_KEY="$(key)" \
   ALLOW_HTTP_ENDPOINTS=true SSRF_ALLOW_PRIVATE=true API_KEY_RATE_PER_SEC=100000 API_KEY_BURST=100000 DB_MAX_CONNS=${DB_MAX_CONNS:-20}
 ./bin/api migrate >/dev/null 2>&1
 pids=()
