@@ -25,14 +25,14 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
-	"hookline/internal/audit"
-	"hookline/internal/breaker"
-	"hookline/internal/endpoints"
-	"hookline/internal/ratelimit"
-	"hookline/internal/signing"
-	"hookline/internal/ssrf"
-	"hookline/internal/store"
-	"hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/signing"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
 
 const (
@@ -153,7 +153,9 @@ func New(cfg Config, pool *pgxpool.Pool, secrets *endpoints.Secrets, limiter rat
 	}
 	return &Worker{cfg: cfg, pool: pool, q: store.New(pool), secrets: secrets, limiter: limiter, breaker: brk,
 		client: client, metrics: metrics, logger: logger.With("worker", cfg.Owner),
-		rnd: mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), 7)), inflight: map[uuid.UUID]int{},
+		// Jitter only spreads retries; it is not security-sensitive, so math/rand is right here.
+		rnd:      mrand.New(mrand.NewPCG(uint64(time.Now().UnixNano()), 7)), //nolint:gosec // G404: non-cryptographic jitter
+		inflight: map[uuid.UUID]int{},
 		lastBulk: map[uuid.UUID]time.Time{}}
 }
 
@@ -258,7 +260,7 @@ func (w *Worker) listen(ctx context.Context, wake chan<- struct{}) {
 			}
 		}
 		// Discard the connection: it is still LISTENing.
-		_ = conn.Conn().Close(context.Background())
+		_ = conn.Conn().Close(context.WithoutCancel(ctx))
 		conn.Release()
 	}
 }
@@ -500,7 +502,7 @@ func (w *Worker) send(ctx context.Context, c store.LoadTaskContextsRow) (int, st
 	if err != nil {
 		return 0, "", hb, "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, MaxResponseSnippet))
 	_, _ = io.CopyN(io.Discard, resp.Body, 64*1024) // drain a little so the connection can be reused
 	return resp.StatusCode, toUTF8(body), hb, resp.Header.Get("Retry-After"), nil

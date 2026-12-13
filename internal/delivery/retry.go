@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"time"
 
-	"hookline/internal/ssrf"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 // RetryPolicy holds the retry knobs (RETRY_BASE, RETRY_CAP, RETRY_MAX_ATTEMPTS).

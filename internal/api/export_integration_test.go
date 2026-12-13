@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"hookline/internal/testutil"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/testutil"
 )
 
 func TestMessageExport(t *testing.T) {
@@ -74,7 +74,7 @@ func TestMessageExport(t *testing.T) {
 			break
 		}
 	}
-	res.Body.Close()
+	_ = res.Body.Close()
 	if res.Trailer.Get("X-Hookline-Rows") != "5" || res.Trailer.Get("X-Hookline-Truncated") != "false" {
 		t.Fatalf("trailers: %v", res.Trailer)
 	}

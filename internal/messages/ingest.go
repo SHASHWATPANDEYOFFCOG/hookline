@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hookline/internal/httpx"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 const MaxPayloadBytes = 256 * 1024

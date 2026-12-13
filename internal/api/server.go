@@ -22,17 +22,17 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/trace"
 
-	"hookline/internal/auth"
-	"hookline/internal/breaker"
-	"hookline/internal/config"
-	"hookline/internal/endpoints"
-	"hookline/internal/httpx"
-	"hookline/internal/messages"
-	"hookline/internal/ratelimit"
-	"hookline/internal/ssrf"
-	"hookline/internal/store"
-	"hookline/internal/telemetry"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/auth"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/messages"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 // Deps are the API server's collaborators. Redis may be nil (degraded mode).

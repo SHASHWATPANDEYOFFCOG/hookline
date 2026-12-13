@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -63,7 +64,7 @@ func TestVerifyCases(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			err := Verify(key, c.id, c.ts, c.sig, c.body, now, DefaultTolerance)
-			if err != c.wantErr {
+			if !errors.Is(err, c.wantErr) {
 				t.Fatalf("got %v want %v", err, c.wantErr)
 			}
 		})

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"hookline/internal/ssrf"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 func rng() *rand.Rand { return rand.New(rand.NewPCG(1, 2)) }

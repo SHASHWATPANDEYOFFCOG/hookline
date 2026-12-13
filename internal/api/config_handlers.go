@@ -11,12 +11,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"hookline/internal/audit"
-	"hookline/internal/breaker"
-	"hookline/internal/httpx"
-	"hookline/internal/ssrf"
-	"hookline/internal/store"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 var eventTypeRe = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,100}$`)

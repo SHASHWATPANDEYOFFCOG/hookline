@@ -17,9 +17,9 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/redis/go-redis/v9"
 
-	"hookline/db"
-	"hookline/internal/config"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/db"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 // SignalContext is cancelled on SIGINT or SIGTERM.

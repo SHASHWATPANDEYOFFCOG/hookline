@@ -4,10 +4,10 @@ package main
 import (
 	"time"
 
-	"hookline/internal/bootstrap"
-	"hookline/internal/config"
-	"hookline/internal/janitor"
-	"hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/bootstrap"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/janitor"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
 
 func main() {
@@ -29,7 +29,8 @@ func main() {
 	metrics := telemetry.NewMetrics()
 	metrics.RegisterPool(pool)
 	if cfg.MetricsAddr != "" {
-		defer metrics.ServeMetrics(cfg.MetricsAddr, logger).Close()
+		ms := metrics.ServeMetrics(cfg.MetricsAddr, logger)
+		defer func() { _ = ms.Close() }()
 	}
 	j := janitor.New(janitor.Config{
 		Interval: cfg.JanitorInterval, AutoDisableAfter: cfg.AutoDisableAfter,

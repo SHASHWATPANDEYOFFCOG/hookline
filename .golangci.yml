@@ -1,4 +1,6 @@
 version: "2"
+run:
+  build-tags: [integration] # lint the integration tests too
 linters:
   default: standard
   enable: [bodyclose, errorlint, gosec, misspell, noctx, rowserrcheck, sqlclosecheck, unconvert]
@@ -6,4 +8,8 @@ linters:
     gosec:
       excludes: [G115] # int conversions are bounds-checked at the config boundary
   exclusions:
-    paths: [internal/store]
+    paths: [internal/store] # sqlc-generated
+    rules:
+      # Tests use fixed spec vectors and httptest requests; these linters target production code.
+      - path: _test.go
+        linters: [gosec, noctx]

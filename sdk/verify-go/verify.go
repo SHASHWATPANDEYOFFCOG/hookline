@@ -1,5 +1,5 @@
 // Package verify checks Hookline (Standard Webhooks) signatures on the receiving side.
-// It has no dependencies; copy it or add it with a replace directive.
+// It has no dependencies: go get github.com/SHASHWATPANDEYOFFCOG/hookline/sdk/verify-go@main
 //
 //	err := verify.Request(r, body, []string{os.Getenv("HOOKLINE_SECRET")})
 //

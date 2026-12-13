@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"hookline/internal/crypto"
-	"hookline/internal/signing"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/crypto"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/signing"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 // RotationOverlap is how long the previous secret keeps signing after a rotation.

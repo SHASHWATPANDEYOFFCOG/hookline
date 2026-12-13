@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 // ChunkSize is the number of tasks copied per transaction.

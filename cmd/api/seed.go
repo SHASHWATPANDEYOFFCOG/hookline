@@ -11,10 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hookline/internal/auth"
-	"hookline/internal/endpoints"
-	"hookline/internal/messages"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/auth"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/messages"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 // seed creates a clearly labelled demo tenant for LOCAL use. It refuses to run in

@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"hookline/internal/httpx"
-	"hookline/internal/store"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 var analyticsWindows = map[string]struct{ window, bucket time.Duration }{

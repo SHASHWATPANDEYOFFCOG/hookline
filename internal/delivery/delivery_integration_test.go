@@ -22,18 +22,18 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hookline/internal/breaker"
-	"hookline/internal/chaos"
-	"hookline/internal/crypto"
-	"hookline/internal/delivery"
-	"hookline/internal/endpoints"
-	"hookline/internal/janitor"
-	"hookline/internal/messages"
-	"hookline/internal/ratelimit"
-	"hookline/internal/replay"
-	"hookline/internal/ssrf"
-	"hookline/internal/store"
-	"hookline/internal/testutil"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/chaos"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/crypto"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/delivery"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/janitor"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/messages"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/replay"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/testutil"
 )
 
 var masterKey = bytes.Repeat([]byte("m"), 32)
@@ -104,7 +104,7 @@ func (f *fixture) control(route string, b chaos.Behaviour) {
 	if err != nil || r.StatusCode != 204 {
 		f.t.Fatalf("control %s: %v %v", route, err, r)
 	}
-	r.Body.Close()
+	_ = r.Body.Close()
 }
 
 func (f *fixture) publish(n int) {
@@ -430,7 +430,7 @@ func TestKill9Recovery(t *testing.T) {
 	if os.PathSeparator == '\\' {
 		bin += ".exe"
 	}
-	build := exec.Command("go", "build", "-o", bin, "hookline/cmd/worker")
+	build := exec.Command("go", "build", "-o", bin, "github.com/SHASHWATPANDEYOFFCOG/hookline/cmd/worker")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build worker: %v\n%s", err, out)

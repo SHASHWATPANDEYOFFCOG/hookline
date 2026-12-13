@@ -12,10 +12,10 @@ import (
 	"os"
 	"time"
 
-	"hookline/internal/bootstrap"
-	"hookline/internal/chaos"
-	"hookline/internal/config"
-	"hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/bootstrap"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/chaos"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
 
 func main() {

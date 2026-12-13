@@ -127,7 +127,7 @@ func (c contractTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		return resp, err
 	}
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 	validateResponse(c.t, req, resp.StatusCode, resp.Header, body)
 	return resp, nil

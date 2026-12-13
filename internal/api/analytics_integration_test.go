@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"hookline/internal/testutil"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/testutil"
 )
 
 func TestAnalyticsAndIncidents(t *testing.T) {

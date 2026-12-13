@@ -12,17 +12,17 @@ import (
 	"os"
 	"time"
 
-	"hookline/internal/api"
-	"hookline/internal/auth"
-	"hookline/internal/bootstrap"
-	"hookline/internal/breaker"
-	"hookline/internal/config"
-	"hookline/internal/crypto"
-	"hookline/internal/endpoints"
-	"hookline/internal/messages"
-	"hookline/internal/ratelimit"
-	"hookline/internal/ssrf"
-	"hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/api"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/auth"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/bootstrap"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/crypto"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/messages"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
 
 func main() {
@@ -83,14 +83,15 @@ func main() {
 		}
 	}
 	var limiter ratelimit.Limiter = ratelimit.NewLocal()
-	var brk breaker.Breaker = breaker.NewLocal(breaker.Defaults)
+	// Without Redis the API cannot see the workers' in-process breaker state, so it reports
+	// "unknown" (nil breaker) rather than guessing.
+	var brk breaker.Breaker
 	if rdb != nil {
 		// API replicas each fall back to half the per-key rate if Redis is down.
 		limiter = ratelimit.NewRedis(rdb, 2, fallback("api_ratelimit"))
 		brk = breaker.NewRedis(rdb, breaker.Defaults, fallback("api_breaker"))
 	} else {
 		logger.Warn("REDIS_URL not set: API key limits are per process and breaker state is unknown to the API")
-		brk = nil
 	}
 
 	srv := api.New(api.Deps{

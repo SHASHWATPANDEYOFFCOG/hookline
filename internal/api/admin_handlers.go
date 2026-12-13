@@ -9,11 +9,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"hookline/internal/audit"
-	"hookline/internal/auth"
-	"hookline/internal/httpx"
-	"hookline/internal/store"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/auth"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 type apiKeyDTO struct {

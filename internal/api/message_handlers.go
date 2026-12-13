@@ -10,13 +10,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"hookline/internal/audit"
-	"hookline/internal/breaker"
-	"hookline/internal/httpx"
-	"hookline/internal/messages"
-	"hookline/internal/store"
-	"hookline/internal/telemetry"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/messages"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 func traceparent(r *http.Request) string { return telemetry.InjectTraceparent(r.Context()) }

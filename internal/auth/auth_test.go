@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +23,7 @@ func TestPasswordRoundTrip(t *testing.T) {
 	if err := VerifyPassword("correct horse battery staple", h); err != nil {
 		t.Fatalf("verify failed: %v", err)
 	}
-	if err := VerifyPassword("wrong", h); err != ErrMismatch {
+	if err := VerifyPassword("wrong", h); !errors.Is(err, ErrMismatch) {
 		t.Fatalf("want ErrMismatch, got %v", err)
 	}
 	h2, _ := HashPassword("correct horse battery staple", fastArgon)

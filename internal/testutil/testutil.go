@@ -5,11 +5,12 @@
 // postgres:18 container is started with testcontainers-go (requires Docker).
 //
 // Redis: TEST_REDIS_URL, else a redis:8 container; tests that need Redis skip with a
-// clear message when neither is available.
+// clear message when neither is available, or fail when TEST_REQUIRE_SERVICES is set (CI).
 package testutil
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"os"
 	"strings"
@@ -26,8 +27,8 @@ import (
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	"hookline/internal/bootstrap"
-	"hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/bootstrap"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
 )
 
 var (
@@ -106,6 +107,17 @@ var (
 	redisErr  error
 )
 
+// unavailable skips a test whose Redis is missing, except when the run requires real services
+// (CI sets TEST_REQUIRE_SERVICES=1): there a skip would silently leave code untested.
+func unavailable(t testing.TB, format string, args ...any) {
+	t.Helper()
+	msg := fmt.Sprintf(format, args...)
+	if os.Getenv("TEST_REQUIRE_SERVICES") != "" {
+		t.Fatal("required service unavailable: " + msg)
+	}
+	t.Skip("SKIPPED (blocked): " + msg)
+}
+
 // NewRedis returns a client on a flushed Redis DB, or skips the test if none is available.
 func NewRedis(t testing.TB) redis.UniversalClient {
 	t.Helper()
@@ -121,7 +133,7 @@ func NewRedis(t testing.TB) redis.UniversalClient {
 			redisURL, redisErr = c.ConnectionString(ctx)
 		})
 		if redisErr != nil {
-			t.Skipf("SKIPPED (blocked): needs real Redis 8 via TEST_REDIS_URL or Docker: %v", redisErr)
+			unavailable(t, "needs real Redis 8 via TEST_REDIS_URL or Docker: %v", redisErr)
 		}
 		u = redisURL
 	}
@@ -131,7 +143,7 @@ func NewRedis(t testing.TB) redis.UniversalClient {
 	}
 	c := redis.NewClient(opt)
 	if err := c.FlushDB(context.Background()).Err(); err != nil {
-		t.Skipf("SKIPPED (blocked): Redis at %s unreachable: %v", u, err)
+		unavailable(t, "Redis at %s unreachable: %v", u, err)
 	}
 	t.Cleanup(func() { _ = c.Close() })
 	return c

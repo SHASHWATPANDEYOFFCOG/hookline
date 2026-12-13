@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"hookline/internal/store"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 // Entry describes one auditable action.

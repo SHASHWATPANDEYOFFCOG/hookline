@@ -14,10 +14,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hookline/internal/audit"
-	"hookline/internal/replay"
-	"hookline/internal/store"
-	"hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/replay"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
 
 // lockKey is the advisory lock id ("hookline" in ASCII, fits in int64).

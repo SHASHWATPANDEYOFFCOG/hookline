@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"hookline/internal/signing"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/signing"
 )
 
 // Behaviour is what a route does with the next request.
@@ -117,7 +117,7 @@ func (rc *Receiver) hook(w http.ResponseWriter, r *http.Request) {
 	if json.Unmarshal(body, &p) == nil && p.SentAtMS > 0 && s.ids[id] == 1 {
 		s.lagsMS = append(s.lagsMS, float64(now.UnixMilli()-p.SentAtMS))
 	}
-	fail := b.FailureRate > 0 && rand.Float64() < b.FailureRate
+	fail := b.FailureRate > 0 && rand.Float64() < b.FailureRate //nolint:gosec // G404: test failure injection, not security
 	if fail {
 		s.Failed++
 	} else {

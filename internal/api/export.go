@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"hookline/internal/audit"
-	"hookline/internal/httpx"
-	"hookline/internal/store"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 // MaxExportRows caps one export; the response says when it was truncated.

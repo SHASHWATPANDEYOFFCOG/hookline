@@ -6,15 +6,15 @@ import (
 	"errors"
 	"time"
 
-	"hookline/internal/bootstrap"
-	"hookline/internal/breaker"
-	"hookline/internal/config"
-	"hookline/internal/crypto"
-	"hookline/internal/delivery"
-	"hookline/internal/endpoints"
-	"hookline/internal/ratelimit"
-	"hookline/internal/ssrf"
-	"hookline/internal/telemetry"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/bootstrap"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/crypto"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/delivery"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
 
 func main() {
@@ -65,7 +65,8 @@ func main() {
 		logger.Warn("REDIS_URL not set: rate limits and breakers are per worker process")
 	}
 	if cfg.MetricsAddr != "" {
-		defer metrics.ServeMetrics(cfg.MetricsAddr, logger).Close()
+		ms := metrics.ServeMetrics(cfg.MetricsAddr, logger)
+		defer func() { _ = ms.Close() }()
 	}
 
 	w := delivery.New(delivery.Config{

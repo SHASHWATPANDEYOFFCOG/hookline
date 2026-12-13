@@ -10,11 +10,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"hookline/internal/audit"
-	"hookline/internal/auth"
-	"hookline/internal/httpx"
-	"hookline/internal/store"
-	"hookline/internal/tenancy"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/audit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/auth"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/httpx"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/store"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/tenancy"
 )
 
 const (
@@ -69,9 +69,11 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, q *store.Q
 }
 
 func (s *Server) setCookies(w http.ResponseWriter, refresh, csrf string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: refreshCookie, Value: refresh, Path: "/v1/auth", MaxAge: maxAge,
+	// Secure comes from COOKIE_SECURE (true by default in production; plain-http dev needs false).
+	http.SetCookie(w, &http.Cookie{Name: refreshCookie, Value: refresh, Path: "/v1/auth", MaxAge: maxAge, //nolint:gosec // G124: Secure is config-driven
 		HttpOnly: true, Secure: s.Cfg.CookieSecure, SameSite: http.SameSiteStrictMode})
-	http.SetCookie(w, &http.Cookie{Name: csrfCookie, Value: csrf, Path: "/", MaxAge: maxAge,
+	// The CSRF cookie is deliberately readable by JavaScript: double-submit needs the console to echo it.
+	http.SetCookie(w, &http.Cookie{Name: csrfCookie, Value: csrf, Path: "/", MaxAge: maxAge, //nolint:gosec // G124: double-submit CSRF token
 		HttpOnly: false, Secure: s.Cfg.CookieSecure, SameSite: http.SameSiteStrictMode})
 }
 

@@ -17,16 +17,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"hookline/internal/api"
-	"hookline/internal/auth"
-	"hookline/internal/breaker"
-	"hookline/internal/config"
-	"hookline/internal/crypto"
-	"hookline/internal/endpoints"
-	"hookline/internal/messages"
-	"hookline/internal/ratelimit"
-	"hookline/internal/ssrf"
-	"hookline/internal/testutil"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/api"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/auth"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/breaker"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/config"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/crypto"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/messages"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/testutil"
 )
 
 type env struct {
@@ -97,7 +97,7 @@ func (c *client) do(method, path string, body any, hdr ...string) resp {
 	if err != nil {
 		c.e.t.Fatalf("%s %s: %v", method, path, err)
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	raw, _ := io.ReadAll(r.Body)
 	out := resp{code: r.StatusCode, header: r.Header, raw: raw}
 	_ = json.Unmarshal(raw, &out.body)
@@ -450,7 +450,7 @@ func TestEndpointSecretsAndSSRF(t *testing.T) {
 	if !strings.HasPrefix(s1, "whsec_") {
 		t.Fatalf("secret format %q", s1)
 	}
-	var stored int64 = testutil.Scalar[int64](t, prod.pool, "SELECT count(*) FROM endpoint_secrets WHERE position($1::bytea in ciphertext) > 0", []byte(s1))
+	stored := testutil.Scalar[int64](t, prod.pool, "SELECT count(*) FROM endpoint_secrets WHERE position($1::bytea in ciphertext) > 0", []byte(s1))
 	if stored != 0 {
 		t.Fatal("plaintext secret found in ciphertext")
 	}

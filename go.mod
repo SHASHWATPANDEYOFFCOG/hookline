@@ -1,4 +1,4 @@
-module hookline
+module github.com/SHASHWATPANDEYOFFCOG/hookline
 
 go 1.27.5
 
