@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Chaos against the running Compose stack (CI runs it after `docker compose up`):
 #  1. Redis stopped while messages are published: the API never answers 5xx, deliveries keep
-#     happening during the outage (local token-bucket and breaker fallback, ADR-0005), and
-#     every accepted message ends with all tasks succeeded once Redis is back.
+#     pace during the outage (local token-bucket and breaker fallback, ADR-0005: at least half
+#     as many deliveries as messages published in the window), and every accepted message
+#     ends with all tasks succeeded once Redis is back.
 #  2. Every worker container SIGKILLed with deliveries in flight: after the workers restart,
 #     the janitor recovers the expired leases and every accepted message is delivered
 #     (duplicates allowed: at-least-once).
@@ -82,10 +83,15 @@ SERVER_ERRORS=$(grep -c '^5' "$TMP/codes-$APP1" || true)
 DURING=$(sql "SELECT count(*) FROM delivery_attempts a JOIN endpoints e ON e.id = a.endpoint_id
               WHERE e.application_id = '$APP1' AND a.outcome = 'success'
                 AND a.started_at BETWEEN '$DOWN_AT' AND '$UP_AT'")
-echo "publish: $CODES1 accepted=$ACCEPTED1 delivered=$(delivered "$APP1") successful attempts while Redis was down=$DURING"
+PUBLISHED_DURING=$(sql "SELECT count(*) FROM messages WHERE application_id = '$APP1'
+                        AND created_at BETWEEN '$DOWN_AT' AND '$UP_AT'")
+echo "publish: $CODES1 accepted=$ACCEPTED1 delivered=$(delivered "$APP1")"
+echo "while Redis was down: published=$PUBLISHED_DURING successful deliveries=$DURING"
 echo "receiver: $(received chaos-redis)"
 [ "$SERVER_ERRORS" = 0 ] || fail "$SERVER_ERRORS publish requests answered 5xx while Redis was down"
 [ "$DURING" -gt 0 ] || fail "no delivery succeeded while Redis was down: the local fallback did not take over"
+# Deliveries must keep pace with publishing during the outage, not crawl (redisgate).
+[ $((DURING * 2)) -ge "$PUBLISHED_DURING" ] || fail "only $DURING deliveries for $PUBLISHED_DURING messages published during the outage"
 
 echo "== 2. SIGKILL every worker with deliveries in flight"
 APP2=$(post /v1/apps '{"name":"chaos-kill"}' | j .id)

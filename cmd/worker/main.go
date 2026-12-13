@@ -13,6 +13,7 @@ import (
 	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/delivery"
 	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/endpoints"
 	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ratelimit"
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/redisgate"
 	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/ssrf"
 	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/telemetry"
 )
@@ -52,7 +53,11 @@ func main() {
 	fallback := func(component string) func(error) {
 		return func(err error) {
 			metrics.RedisFallbacks.WithLabelValues(component).Inc()
-			logger.Warn("redis unavailable, using local fallback", "component", component, "err", err)
+			// While Redis is presumed down, operations skip it without a new error: count
+			// them, but log only real failures (about one probe per second per process).
+			if !errors.Is(err, redisgate.ErrPresumedDown) {
+				logger.Warn("redis unavailable, using local fallback", "component", component, "err", err)
+			}
 		}
 	}
 	var limiter ratelimit.Limiter = ratelimit.NewLocal()

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/redisgate"
 )
 
 //go:embed token_bucket.lua
@@ -84,9 +86,11 @@ type Redis struct {
 	// FallbackDivisor shrinks the local rate: with N workers each enforcing the full rate
 	// locally, the endpoint could see N times its limit, so the fallback is conservative.
 	FallbackDivisor int
-	// OnFallback is called (for a metric) whenever Redis fails and the fallback is used.
+	// OnFallback is called (for a metric) for every Take served by the fallback: with the
+	// Redis error, or redisgate.ErrPresumedDown while Redis is skipped after a failure.
 	OnFallback func(err error)
 	now        func() time.Time
+	gate       redisgate.Gate
 }
 
 func NewRedis(client redis.Scripter, fallbackDivisor int, onFallback func(error)) *Redis {
@@ -98,12 +102,18 @@ func NewRedis(client redis.Scripter, fallbackDivisor int, onFallback func(error)
 
 func (r *Redis) Take(ctx context.Context, key string, rate float64, burst int) (Result, error) {
 	if r.client != nil {
-		res, err := tokenBucket.Run(ctx, r.client, []string{"hl:rl:" + key}, rate, burst, r.now().UnixMilli()).Int64Slice()
-		if err == nil && len(res) == 2 {
-			return Result{Wait: time.Duration(res[0]) * time.Millisecond, Remaining: int(res[1])}, nil
-		}
-		if err == nil {
-			err = errors.New("ratelimit: unexpected script result")
+		err := redisgate.ErrPresumedDown
+		if now := r.now(); r.gate.Try(now) {
+			var res []int64
+			res, err = tokenBucket.Run(ctx, r.client, []string{"hl:rl:" + key}, rate, burst, now.UnixMilli()).Int64Slice()
+			if err == nil && len(res) == 2 {
+				r.gate.Succeeded()
+				return Result{Wait: time.Duration(res[0]) * time.Millisecond, Remaining: int(res[1])}, nil
+			}
+			if err == nil {
+				err = errors.New("ratelimit: unexpected script result")
+			}
+			r.gate.Failed(r.now())
 		}
 		if r.OnFallback != nil {
 			r.OnFallback(err)

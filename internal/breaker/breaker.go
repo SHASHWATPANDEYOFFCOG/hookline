@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/redisgate"
 )
 
 type State string
@@ -174,13 +176,17 @@ var (
 )
 
 // Redis is the shared breaker. On Redis errors it falls back to Local (fail-safe: the
-// breaker behaves as closed with local tracking, so deliveries continue).
+// breaker behaves as closed with local tracking, so deliveries continue). After an error,
+// Redis is skipped for a short cooldown (redisgate) instead of being retried on every call.
 type Redis struct {
-	client     redis.UniversalClient
-	s          Settings
-	fallback   *Local
+	client redis.UniversalClient
+	s      Settings
+	// OnFallback is called (for a metric) for every call served by the fallback: with the
+	// Redis error, or redisgate.ErrPresumedDown while Redis is skipped after a failure.
 	OnFallback func(error)
+	fallback   *Local
 	now        func() time.Time
+	gate       redisgate.Gate
 }
 
 func NewRedis(c redis.UniversalClient, s Settings, onFallback func(error)) *Redis {
@@ -197,13 +203,33 @@ func (r *Redis) fail(err error) {
 	}
 }
 
+// try reports whether a call starting now may use Redis, signalling the fallback if not.
+func (r *Redis) try(now time.Time) bool {
+	if r.gate.Try(now) {
+		return true
+	}
+	r.fail(redisgate.ErrPresumedDown)
+	return false
+}
+
+// result updates the gate after a Redis call and signals the fallback on error.
+func (r *Redis) result(err error) error {
+	if err != nil {
+		r.gate.Failed(r.now())
+		r.fail(err)
+		return err
+	}
+	r.gate.Succeeded()
+	return nil
+}
+
 func (r *Redis) Allow(ctx context.Context, id string) (Verdict, error) {
-	if r.client == nil {
+	now := r.now()
+	if r.client == nil || !r.try(now) {
 		return r.fallback.Allow(ctx, id)
 	}
-	res, err := allowScript.Run(ctx, r.client, keys(id), r.now().UnixMilli(), r.s.ProbeTimeout.Milliseconds()).Int64Slice()
-	if err != nil {
-		r.fail(err)
+	res, err := allowScript.Run(ctx, r.client, keys(id), now.UnixMilli(), r.s.ProbeTimeout.Milliseconds()).Int64Slice()
+	if r.result(err) != nil {
 		return r.fallback.Allow(ctx, id)
 	}
 	// res = {allowed, probe, wait_ms}
@@ -211,13 +237,13 @@ func (r *Redis) Allow(ctx context.Context, id string) (Verdict, error) {
 }
 
 func (r *Redis) Record(ctx context.Context, id string, success, probe bool) (Transition, error) {
-	if r.client == nil {
+	now := r.now()
+	if r.client == nil || !r.try(now) {
 		return r.fallback.Record(ctx, id, success, probe)
 	}
-	res, err := recordScript.Run(ctx, r.client, keys(id), r.now().UnixMilli(), b2i(success), b2i(probe),
+	res, err := recordScript.Run(ctx, r.client, keys(id), now.UnixMilli(), b2i(success), b2i(probe),
 		int64(r.s.Window/time.Second), r.s.MinAttempts, r.s.InitialCool.Milliseconds(), r.s.MaxCool.Milliseconds()).Text()
-	if err != nil {
-		r.fail(err)
+	if r.result(err) != nil {
 		return r.fallback.Record(ctx, id, success, probe)
 	}
 	return Transition(res), nil
@@ -227,10 +253,15 @@ func (r *Redis) State(ctx context.Context, id string) (State, error) {
 	if r.client == nil {
 		return r.fallback.State(ctx, id)
 	}
+	if !r.gate.Try(r.now()) {
+		return Unknown, redisgate.ErrPresumedDown
+	}
 	vals, err := r.client.HMGet(ctx, "hl:br:"+id, "state", "open_until").Result()
 	if err != nil {
+		r.gate.Failed(r.now())
 		return Unknown, err
 	}
+	r.gate.Succeeded()
 	st, _ := vals[0].(string)
 	if st == "" {
 		return Closed, nil

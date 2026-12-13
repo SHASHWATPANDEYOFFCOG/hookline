@@ -2,12 +2,16 @@ package breaker
 
 import (
 	"context"
+	"errors"
 	"sort"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/redisgate"
 )
 
 // harness lets the same scenario drive every implementation with a controllable clock.
@@ -168,14 +172,52 @@ func TestBreakerCoolOffCaps(t *testing.T) {
 func TestRedisBreakerFallsBackWhenDown(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1, DialTimeout: 100 * time.Millisecond})
-	fallbacks := 0
-	rb := NewRedis(rc, Defaults, func(error) { fallbacks++ })
+	var cmds atomic.Int64
+	rc.AddHook(commandCounter{&cmds})
+	var signals []error
+	rb := NewRedis(rc, Defaults, func(err error) { signals = append(signals, err) })
+	now := time.Unix(1_800_000_000, 0)
+	rb.now = func() time.Time { return now }
+	rb.fallback.now = func() time.Time { return now }
 	mr.Close()
-	v, err := rb.Allow(context.Background(), "ep")
+	ctx := context.Background()
+	v, err := rb.Allow(ctx, "ep")
 	if err != nil || !v.Allowed {
 		t.Fatalf("Redis down must fail open (closed breaker): %+v %v", v, err)
 	}
-	if fallbacks == 0 {
-		t.Fatal("fallback not signalled")
+	tried := cmds.Load()
+	// Within the cooldown nothing touches Redis: the fallback answers at once.
+	if _, err := rb.Record(ctx, "ep", true, false); err != nil {
+		t.Fatal(err)
 	}
+	if st, err := rb.State(ctx, "ep"); st != Unknown || !errors.Is(err, redisgate.ErrPresumedDown) {
+		t.Fatalf("State while Redis is presumed down: %s %v", st, err)
+	}
+	if tried == 0 || cmds.Load() != tried {
+		t.Fatalf("commands: %d after the first call, %d after the cooldown calls", tried, cmds.Load())
+	}
+	if len(signals) != 2 || errors.Is(signals[0], redisgate.ErrPresumedDown) || !errors.Is(signals[1], redisgate.ErrPresumedDown) {
+		t.Fatalf("signals = %v, want the Redis error then ErrPresumedDown", signals)
+	}
+	// After the cooldown one call probes Redis again.
+	now = now.Add(redisgate.DefaultCooldown)
+	if _, err := rb.Allow(ctx, "ep"); err != nil {
+		t.Fatal(err)
+	}
+	if cmds.Load() == tried || errors.Is(signals[2], redisgate.ErrPresumedDown) {
+		t.Fatalf("no probe after the cooldown (signals %v)", signals)
+	}
+}
+
+type commandCounter struct{ n *atomic.Int64 }
+
+func (commandCounter) DialHook(next redis.DialHook) redis.DialHook { return next }
+func (c commandCounter) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		c.n.Add(1)
+		return next(ctx, cmd)
+	}
+}
+func (commandCounter) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
 }

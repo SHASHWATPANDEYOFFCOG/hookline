@@ -2,11 +2,15 @@ package ratelimit
 
 import (
 	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/SHASHWATPANDEYOFFCOG/hookline/internal/redisgate"
 )
 
 func TestBucketRefillMaths(t *testing.T) {
@@ -86,16 +90,18 @@ func TestRedisScriptMatchesLocal(t *testing.T) {
 func TestRedisFallback(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1, DialTimeout: 100 * time.Millisecond})
-	var fallbacks int
+	cmds := countCommands(rc)
+	var signals []error
 	r := NewRedis(rc, 4, func(err error) {
 		if err == nil {
 			t.Fatal("fallback without error")
 		}
-		fallbacks++
+		signals = append(signals, err)
 	})
-	fixed := time.Unix(1000, 0)
-	r.fallback.now = func() time.Time { return fixed } // dial retries take wall time
-	mr.Close()                                         // Redis goes away
+	now := time.Unix(1000, 0)
+	r.now = func() time.Time { return now }
+	r.fallback.now = func() time.Time { return now }
+	mr.Close() // Redis goes away
 	// rate 40 burst 8 with divisor 4 => local burst 2: two takes pass, third waits.
 	for i, wantZero := range []bool{true, true, false} {
 		res, err := r.Take(context.Background(), "ep", 40, 8)
@@ -106,7 +112,44 @@ func TestRedisFallback(t *testing.T) {
 			t.Fatalf("take %d: wait=%v", i, res.Wait)
 		}
 	}
-	if fallbacks != 3 {
-		t.Fatalf("want 3 fallback signals, got %d", fallbacks)
+	// Every fallback is signalled (for the metric), but only the first one tried Redis: the
+	// others skipped it during the cooldown instead of paying the dial cost again.
+	if len(signals) != 3 || errors.Is(signals[0], redisgate.ErrPresumedDown) ||
+		!errors.Is(signals[1], redisgate.ErrPresumedDown) || !errors.Is(signals[2], redisgate.ErrPresumedDown) {
+		t.Fatalf("signals = %v, want one Redis error then two ErrPresumedDown", signals)
 	}
+	tried := cmds.Load()
+	if tried == 0 {
+		t.Fatal("the first take never tried Redis")
+	}
+	// After the cooldown exactly one take probes Redis again.
+	now = now.Add(redisgate.DefaultCooldown)
+	_, _ = r.Take(context.Background(), "ep", 40, 8)
+	_, _ = r.Take(context.Background(), "ep", 40, 8)
+	if errors.Is(signals[3], redisgate.ErrPresumedDown) || !errors.Is(signals[4], redisgate.ErrPresumedDown) {
+		t.Fatalf("after the cooldown: signals = %v, want one probe then a skip", signals[3:])
+	}
+	if cmds.Load() == tried {
+		t.Fatal("the probe did not reach Redis")
+	}
+}
+
+// countCommands counts the commands a client sends (attempted, whether or not they succeed).
+func countCommands(rc *redis.Client) *atomic.Int64 {
+	var n atomic.Int64
+	rc.AddHook(commandCounter{&n})
+	return &n
+}
+
+type commandCounter struct{ n *atomic.Int64 }
+
+func (commandCounter) DialHook(next redis.DialHook) redis.DialHook { return next }
+func (c commandCounter) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		c.n.Add(1)
+		return next(ctx, cmd)
+	}
+}
+func (commandCounter) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return next
 }
