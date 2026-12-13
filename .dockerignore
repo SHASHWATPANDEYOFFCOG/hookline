@@ -1,0 +1,20 @@
+# Keep the image build context small and free of secrets and local artefacts.
+# docs/api/openapi.yaml must stay: the web build copies it into public/.
+.git
+**/node_modules
+**/.next
+bin
+coverage.*
+*.out
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+apps/web/test-results
+apps/web/playwright-report
+apps/web/blob-report
+docs/benchmarks
+docs/screenshots
+sdk/verify-ts/dist

@@ -8,6 +8,7 @@ permissions: { contents: read }
 jobs:
   k6:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18
@@ -15,11 +16,13 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U hookline" --health-interval 2s --health-retries 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - uses: grafana/setup-k6-action@v1
-      - run: sudo apt-get install -y postgresql-client && CGO_ENABLED=0 go build -o bin/ ./cmd/...
+      - run: |
+          command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+          CGO_ENABLED=0 go build -o bin/ ./cmd/...
       - run: scripts/bench.sh ${{ inputs.scenario }} ${{ inputs.workers }} 100 60s 3 | tee k6-summary.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: k6-summary, path: k6-summary.txt }

@@ -1,24 +1,38 @@
 name: release
+# Deploys tagged images to the VM. ci.yml calls this after the `images` job has pushed the
+# tag's images, so a deploy never pulls an image that does not exist yet. It can also be run
+# by hand to redeploy an existing tag.
 on:
-  push: { tags: ["v*"] }
+  workflow_call:
+    inputs:
+      tag: { type: string, required: false } # empty: the calling run's tag (github.ref_name)
+  workflow_dispatch:
+    inputs:
+      tag: { description: "release tag to deploy, e.g. v1.2.0", required: true }
 permissions: { contents: read }
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: production
     steps:
       - name: Deploy to the VM (migrations first, then rolling restart)
         uses: appleboy/ssh-action@v1
+        env:
+          # Runner variables do not exist on the VM; ssh-action forwards the ones named in `envs`.
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          HOOKLINE_DOMAIN: ${{ secrets.HOOKLINE_DOMAIN }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          envs: RELEASE_TAG,HOOKLINE_DOMAIN
           script: |
             set -euo pipefail
             cd /opt/hookline/deploy/compose
-            export TAG="${GITHUB_REF_NAME#v}"
+            export TAG="${RELEASE_TAG#v}" # images are tagged with the bare semver (1.2.0)
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml run --rm migrate
             docker compose -f docker-compose.prod.yml up -d
-            for i in $(seq 1 30); do curl -fsS "https://${{ secrets.HOOKLINE_DOMAIN }}/readyz" && exit 0; sleep 2; done
+            for i in $(seq 1 30); do curl -fsS "https://${HOOKLINE_DOMAIN}/readyz" && exit 0; sleep 2; done
             echo "readyz did not pass" && exit 1

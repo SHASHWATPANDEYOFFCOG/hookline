@@ -5,18 +5,22 @@ concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   go:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - uses: golangci/golangci-lint-action@v8
+      - uses: golangci/golangci-lint-action@v9
+        with: { version: v2.16 }
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: go test -race -count=1 ./...
       - run: cd sdk/verify-go && go test -race ./...
+
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18
@@ -26,32 +30,52 @@ jobs:
       redis:
         image: redis:8
         ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
     env:
       TEST_DATABASE_URL: postgres://hookline:hookline@localhost:5432/postgres?sslmode=disable
       TEST_REDIS_URL: redis://localhost:6379/0
+      TEST_REQUIRE_SERVICES: "1" # a Redis test that cannot reach Redis fails here instead of skipping
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - run: go test -race -count=1 -tags=integration -p 1 ./...
-      - name: coverage (core packages, all suites)
+      - name: unit + integration + contract tests (race detector, core-package coverage)
         run: |
-          go test -count=1 -tags=integration -p 1 -coverprofile=coverage.out \
-            -coverpkg=./internal/delivery,./internal/ratelimit,./internal/breaker,./internal/signing,./internal/ssrf,./internal/messages ./internal/...
-          go tool cover -func=coverage.out | tail -1
+          go test -race -count=1 -tags=integration -p 1 -coverprofile=coverage.out \
+            -coverpkg=./internal/delivery,./internal/ratelimit,./internal/breaker,./internal/signing,./internal/ssrf,./internal/messages ./...
+          go tool cover -func=coverage.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+
   contract:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: hookline, POSTGRES_DB: hookline }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hookline" --health-interval 2s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://hookline:hookline@localhost:5432/postgres?sslmode=disable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
       - run: npx -y @redocly/cli@latest lint docs/api/openapi.yaml --skip-rule operation-4xx-response --skip-rule security-defined
-      # The kin-openapi contract tests run inside the integration job (TestMain enforces 100% operation coverage).
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      # Every response the API integration tests receive is validated against openapi.yaml, and
+      # TestMain fails the run unless every documented operation was exercised.
+      - run: go test -count=1 -tags=integration ./internal/api
+
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: { run: { working-directory: apps/web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: apps/web/package.json }
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -59,64 +83,128 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm audit --prod --audit-level high
-      - run: cd ../../sdk/verify-ts && node --test "test/*.test.ts"
+      - name: TypeScript verify SDK (type-check, then tests; node --test strips types unchecked)
+        run: |
+          pnpm exec tsc -p ../../sdk/verify-ts --noEmit
+          cd ../../sdk/verify-ts && node --test "test/*.test.ts"
+
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [go, web]
-    services:
-      postgres:
-        image: postgres:18
-        env: { POSTGRES_USER: hookline, POSTGRES_PASSWORD: hookline, POSTGRES_DB: hookline_e2e }
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U hookline" --health-interval 2s --health-retries 30
+    env:
+      COMPOSE: docker compose -f docker-compose.yml -f docker-compose.e2e.yml
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod }
-      - run: CGO_ENABLED=0 go build -o bin/ ./cmd/...
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - name: build the images and start the stack
+        working-directory: deploy/compose
+        run: |
+          export JWT_SIGNING_KEY="$(openssl rand -base64 32)" MASTER_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          $COMPOSE up -d --build api worker janitor chaos-receiver web
+          for i in $(seq 1 90); do
+            if curl -fsS localhost:8080/readyz >/dev/null && curl -fsS -o /dev/null localhost:3000/login; then exit 0; fi
+            sleep 2
+          done
+          $COMPOSE ps
+          echo "stack did not become ready" && exit 1
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: apps/web/package.json }
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
-      - run: sudo apt-get install -y postgresql-client
-      - working-directory: apps/web
+      - name: playwright against the running images
+        working-directory: apps/web
+        env:
+          E2E_EXTERNAL: "1"
+          E2E_RECEIVER_URL: http://chaos-receiver:9000/hooks/e2e # the worker container reaches it by service name
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-          pnpm build
-          pnpm e2e
-      - uses: actions/upload-artifact@v4
+          pnpm exec playwright test
+      - name: collect compose logs
         if: always()
-        with: { name: playwright, path: "apps/web/playwright-report\napps/web/e2e/screenshots" }
+        working-directory: deploy/compose
+        run: $COMPOSE logs --no-color --timestamps > compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e
+          if-no-files-found: ignore
+          path: |
+            apps/web/playwright-report
+            apps/web/e2e/screenshots
+            deploy/compose/compose.log
+
+  chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [go]
+    env:
+      COMPOSE: docker compose -f docker-compose.yml -f docker-compose.e2e.yml
+    steps:
+      - uses: actions/checkout@v7
+      - name: build the images and start the stack
+        working-directory: deploy/compose
+        run: |
+          export JWT_SIGNING_KEY="$(openssl rand -base64 32)" MASTER_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          $COMPOSE up -d --build api worker janitor chaos-receiver
+          for i in $(seq 1 90); do
+            if curl -fsS localhost:8080/readyz >/dev/null && curl -fsS localhost:9000/healthz >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          $COMPOSE ps
+          echo "stack did not become ready" && exit 1
+      # Redis stopped mid-publish, then every worker SIGKILLed mid-delivery; asserted from PostgreSQL.
+      - run: bash scripts/chaos-compose.sh
+      - name: collect compose logs
+        if: always()
+        working-directory: deploy/compose
+        run: $COMPOSE logs --no-color --timestamps > compose.log 2>&1 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: chaos, path: deploy/compose/compose.log, if-no-files-found: ignore }
+
   security:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, pull-requests: read }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-      - uses: aquasecurity/trivy-action@0.33.1
-        with: { scan-type: fs, severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: "false"
+      # Secrets are gitleaks' job (with a reviewed allowlist); trivy scans dependencies.
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with: { scan-type: fs, scanners: vuln, severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
+
   images:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    needs: [go, integration, web, e2e, security]
+    needs: [go, integration, contract, web, e2e, chaos, security]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions: { contents: read, packages: write }
     strategy:
       matrix: { bin: [api, worker, janitor, chaos-receiver, web] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      # Image names must be lowercase; the account name is not.
+      - id: repo
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hookline-${{ matrix.bin }}" >> "$GITHUB_OUTPUT"
+      # Both Dockerfiles compile on the runner's platform and cross-target arm64; the
+      # per-architecture stages only copy files, so no emulation (QEMU) is needed.
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/hookline-${{ matrix.bin }}
+          images: ${{ steps.repo.outputs.image }}
           tags: |
             type=sha
             type=semver,pattern={{version}}
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.bin == 'web' && 'deploy/docker/web.Dockerfile' || 'deploy/docker/go.Dockerfile' }}
@@ -124,5 +212,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-      - uses: aquasecurity/trivy-action@0.33.1
-        with: { image-ref: "ghcr.io/${{ github.repository_owner }}/hookline-${{ matrix.bin }}:${{ steps.meta.outputs.version }}", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
+          labels: ${{ steps.meta.outputs.labels }}
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with: { image-ref: "${{ steps.repo.outputs.image }}:${{ steps.meta.outputs.version }}", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [images]
+    uses: ./.github/workflows/release.yml
+    secrets: inherit

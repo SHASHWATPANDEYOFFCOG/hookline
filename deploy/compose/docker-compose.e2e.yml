@@ -1,0 +1,17 @@
+# Overlay for the CI end-to-end and chaos runs against the built images:
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build api worker janitor chaos-receiver web
+# Fast retries and a 1 s janitor tick so the Playwright journey finishes in minutes (the same
+# values apps/web/playwright.config.ts uses when it starts the binaries locally), and a 20 s
+# lease (above the 15 s send timeout) so scripts/chaos-compose.sh sees lease recovery quickly.
+x-e2e-env: &e2e
+  RETRY_BASE: 1s
+  RETRY_CAP: 5s
+  RETRY_MAX_ATTEMPTS: "3"
+  JANITOR_INTERVAL: 1s
+  LEASE_SECONDS: "20"
+  API_KEY_RATE_PER_SEC: "100"
+  API_KEY_BURST: "200"
+services:
+  api: { environment: *e2e }
+  worker: { environment: *e2e }
+  janitor: { environment: *e2e }

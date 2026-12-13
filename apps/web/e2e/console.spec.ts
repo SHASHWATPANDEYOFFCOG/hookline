@@ -8,6 +8,9 @@ test.describe.configure({ mode: "serial" });
 
 const email = `e2e-${Date.now()}@example.com`;
 const password = "correct-horse-battery";
+// Where the worker delivers. Default: the chaos receiver on loopback (local runs start every
+// process on this machine). Against docker compose the worker reaches it by service name.
+const receiverUrl = process.env.E2E_RECEIVER_URL ?? "http://127.0.0.1:9000/hooks/e2e";
 let page: Page;
 let appUrl = "";
 let endpointUrl = "";
@@ -58,7 +61,7 @@ test("create an application and an endpoint", async () => {
   const url = page.getByLabel("URL");
   await url.fill("ftp://nope");
   await expect(page.getByText(/Use https/)).toBeVisible(); // live validation
-  await url.fill("http://127.0.0.1:9000/hooks/e2e");
+  await url.fill(receiverUrl);
   await page.getByRole("button", { name: "Create endpoint" }).click();
   await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
   endpointUrl = page.url();
@@ -192,7 +195,7 @@ test("export messages as CSV (owner, current filters)", async () => {
 test("analytics ranks endpoints and links to them", async () => {
   await page.goto("/analytics");
   await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible();
-  const row = page.getByRole("row", { name: "Open endpoint http://127.0.0.1:9000/hooks/e2e" });
+  const row = page.getByRole("row", { name: `Open endpoint ${receiverUrl}` });
   await expect(row).toBeVisible();
   await expect(row.getByText("100%")).toBeVisible();
   await expect(page.getByText("No incidents: no breaker has tripped and no endpoint was disabled.")).toBeVisible();

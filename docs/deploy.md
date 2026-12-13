@@ -16,11 +16,11 @@ curl -fsSL https://get.docker.com | sh && usermod -aG docker deploy
 ## 2. Configure
 
 ```bash
-git clone <repo> /opt/hookline && cd /opt/hookline/deploy/compose
+git clone https://github.com/SHASHWATPANDEYOFFCOG/hookline.git /opt/hookline && cd /opt/hookline/deploy/compose
 cp ../../.env.example .env   # then set, from your secrets store (never git):
 # HOOKLINE_DOMAIN, POSTGRES_PASSWORD, DATABASE_URL=postgres://hookline:<pw>@postgres:5432/hookline?sslmode=disable,
 # JWT_SIGNING_KEY and MASTER_ENCRYPTION_KEY (openssl rand -base64 32), BASIC_AUTH_HASH (caddy hash-password),
-# GHCR_OWNER, TAG
+# GHCR_OWNER=shashwatpandeyoffcog (lowercase: image names cannot contain capitals), TAG=<release semver, e.g. 1.2.0>
 ```
 
 DNS: `A` records for `HOOKLINE_DOMAIN`, `api.`, `grafana.`, `jaeger.`, `demo-receiver.` → VM IP. Caddy obtains certificates automatically.
@@ -34,7 +34,7 @@ docker compose -f docker-compose.prod.yml up -d
 curl -fsS https://$HOOKLINE_DOMAIN/readyz
 ```
 
-Releases: pushing a `v*` tag runs `.github/workflows/release.yml` (pull → migrate → up → wait for `/readyz`).
+Releases: pushing a `v*` tag runs CI; after every check passes, the `images` job pushes multi-arch images tagged with the bare semver (`v1.2.0` → `1.2.0`), and only then does CI call `.github/workflows/release.yml` (pull → migrate → up → wait for `/readyz`). Redeploy an existing tag with *Actions → release → Run workflow*. The workflow needs the `production` environment secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `HOOKLINE_DOMAIN`. The VM pulls from GHCR, so either make the packages public or `docker login ghcr.io` on the VM with a read-only token.
 
 ## 4. Backups and restore
 

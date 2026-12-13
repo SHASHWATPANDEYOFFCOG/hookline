@@ -1,17 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 
 // The e2e suite runs the REAL stack: Go api, worker, janitor and chaos-receiver against a
-// fresh PostgreSQL database, plus `next start`. Nothing is mocked. In CI the same suite runs
-// against `docker compose up` (set E2E_EXTERNAL=1 to skip starting servers here).
+// fresh PostgreSQL database, plus `next start`. Nothing is mocked. Locally the servers below
+// are started from bin/; CI runs the same suite against the built images with
+// `docker compose up` and E2E_EXTERNAL=1, which skips starting them here.
 const bin = (name: string) => path.join(__dirname, "..", "..", "bin", process.platform === "win32" ? `${name}.exe` : name);
 const dbURL = process.env.E2E_DATABASE_URL ?? "postgres://hookline:hookline@localhost:5432/hookline_e2e?sslmode=disable";
 const goEnv = {
   HOOKLINE_ENV: "development",
   DATABASE_URL: dbURL,
   REDIS_URL: process.env.E2E_REDIS_URL ?? "",
-  JWT_SIGNING_KEY: "ZTJlLWp3dC1zaWduaW5nLWtleS0zMi1ieXRlcy1sb25nIQ==",
-  MASTER_ENCRYPTION_KEY: "ZTJlLW1hc3Rlci1lbmNyeXB0aW9uLWtleS0zMmJ5dGU=",
+  // Fresh random keys per run: the e2e database is reset every time, so nothing needs stable keys.
+  JWT_SIGNING_KEY: randomBytes(32).toString("base64"),
+  MASTER_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
   ALLOW_HTTP_ENDPOINTS: "true",
   SSRF_ALLOW_PRIVATE: "true",
   RETRY_BASE: "1s",

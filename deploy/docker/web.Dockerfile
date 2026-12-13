@@ -1,10 +1,15 @@
 # syntax=docker/dockerfile:1.7
-FROM node:24-alpine AS build
-RUN corepack enable
+# The build output is platform-independent JavaScript (the console does not use next/image,
+# so no native module runs in production), so the build stage runs once on the build host's
+# platform and only the runtime stage is per-architecture. Debian (glibc) matches the
+# distroless runtime below.
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS build
 WORKDIR /repo
 COPY docs/api/openapi.yaml docs/api/openapi.yaml
 COPY apps/web/package.json apps/web/pnpm-lock.yaml apps/web/pnpm-workspace.yaml apps/web/
-RUN cd apps/web && pnpm install --frozen-lockfile
+# Install exactly the pnpm pinned by package.json's "packageManager" field.
+RUN npm install -g "$(node -p "require('./apps/web/package.json').packageManager")" \
+ && cd apps/web && pnpm install --frozen-lockfile
 COPY apps/web apps/web
 ARG API_ORIGIN=http://api:8080
 ENV NEXT_OUTPUT=standalone API_ORIGIN=${API_ORIGIN} NEXT_TELEMETRY_DISABLED=1
