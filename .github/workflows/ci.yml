@@ -170,6 +170,33 @@ jobs:
         if: always()
         with: { name: chaos, path: deploy/compose/compose.log, if-no-files-found: ignore }
 
+  # docker-compose.prod.yml, the Caddyfile and the deploy script only run on the VM: check them
+  # on every push so a syntax error cannot wait until the next deployment.
+  prod-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: production Compose file and Caddyfile are valid
+        working-directory: deploy/compose
+        run: |
+          hash=$(docker run --rm caddy:2 caddy hash-password --plaintext ci)
+          cat > .env <<EOF
+          HOOKLINE_DOMAIN=ci.example.test
+          GHCR_OWNER=ci
+          TAG=ci
+          POSTGRES_PASSWORD=ci
+          DATABASE_URL=postgres://hookline:ci@postgres:5432/hookline?sslmode=disable
+          JWT_SIGNING_KEY=ci
+          MASTER_ENCRYPTION_KEY=ci
+          BASIC_AUTH_HASH='$hash'
+          GRAFANA_ADMIN_PASSWORD=ci
+          EOF
+          docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.prod.yml run --rm -T --no-deps --entrypoint caddy caddy \
+            validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: for f in scripts/*.sh; do bash -n "$f"; done
+
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -191,7 +218,7 @@ jobs:
 
   images:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    needs: [go, integration, contract, web, e2e, chaos, security]
+    needs: [go, integration, contract, web, e2e, chaos, prod-config, security]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions: { contents: read, packages: write }

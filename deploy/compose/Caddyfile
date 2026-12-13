@@ -1,4 +1,5 @@
 # Automatic HTTPS. The console and API share one origin so the refresh cookie is first-party.
+# Caddyfile blocks need their closing brace on its own line (`caddy validate` checks this in CI).
 {$HOOKLINE_DOMAIN} {
 	encode zstd gzip
 	@api path /v1/* /readyz /healthz
@@ -6,19 +7,32 @@
 	reverse_proxy web:3000
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 }
+
 api.{$HOOKLINE_DOMAIN} {
 	@metrics path /metrics
 	respond @metrics 404
 	reverse_proxy api:8080
 }
+
 grafana.{$HOOKLINE_DOMAIN} {
-	basic_auth { ops {$BASIC_AUTH_HASH} }
+	basic_auth {
+		ops {$BASIC_AUTH_HASH}
+	}
 	reverse_proxy grafana:3000
 }
+
 jaeger.{$HOOKLINE_DOMAIN} {
-	basic_auth { ops {$BASIC_AUTH_HASH} }
+	basic_auth {
+		ops {$BASIC_AUTH_HASH}
+	}
 	reverse_proxy jaeger:16686
 }
+
+# Anyone may deliver webhooks here and read /stats; changing its behaviour needs the ops login.
 demo-receiver.{$HOOKLINE_DOMAIN} {
+	@control path /control/* /reset
+	basic_auth @control {
+		ops {$BASIC_AUTH_HASH}
+	}
 	reverse_proxy chaos-receiver:9000
 }

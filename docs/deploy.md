@@ -2,6 +2,20 @@
 
 > **Status:** files are written and validated as YAML; the deployment itself has **not** been executed yet (no VM/DNS provided, Docker unavailable on the build machine).
 
+## Scripted deployment (recommended)
+
+`scripts/deploy-vm.sh` does sections 1 to 3 below over SSH and is safe to re-run: it upgrades the code and images and keeps the existing secrets and data.
+
+```bash
+scripts/deploy-vm.sh ubuntu@203.0.113.7    # Oracle Cloud; use root@... on Hetzner
+```
+
+- **VM:** Ubuntu 24.04 with 2 vCPU / 4 GB or more, amd64 or arm64 (the images are multi-arch, so Oracle Cloud's Always Free Ampere shape works). Add the deploy key's public half (`~/.ssh/hookline_deploy.pub`) when creating it, and open TCP 80 and 443 in the provider's firewall (on Oracle: the VCN security list).
+- **Address:** without `HOOKLINE_DOMAIN` the site is `https://<ip-with-dashes>.sslip.io`, a name that resolves to the VM's IP, with `api.`, `grafana.`, `jaeger.` and `demo-receiver.` in front of it for the other sites; Caddy obtains real certificates for all of them. Set `HOOKLINE_DOMAIN` to use your own domain (point its A records at the VM first).
+- **Images:** by default, those of the newest `main` commit whose whole CI pipeline passed; pass a tag (`sha-abc1234`, or a release such as `1.2.0`) to choose.
+- **Secrets** are generated on the VM and never leave it. The ops login (Grafana, Jaeger, the demo receiver's control endpoints) and the Grafana admin password are in `/root/hookline-credentials.txt`: `ssh ubuntu@<ip> sudo cat /root/hookline-credentials.txt`.
+- **Firewall:** the script allows 22, 80 and 443: in iptables on Oracle images (which reject everything else), with ufw elsewhere.
+
 ## 1. Provision and harden
 
 ```bash
