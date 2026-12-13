@@ -38,8 +38,10 @@ func handler(w http.ResponseWriter, r *http.Request) {
 pnpm add "github:SHASHWATPANDEYOFFCOG/hookline#path:sdk/verify-ts"
 ```
 
-The package builds itself on install (`prepare`). It is a single file with no dependencies, so
-copying [`verify-ts/src/index.ts`](verify-ts/src/index.ts) into your project works too.
+The compiled JavaScript and type declarations are committed in `verify-ts/dist` (CI fails if
+they drift from the source), so installing runs no build scripts. It is a single file with no
+dependencies, so copying [`verify-ts/src/index.ts`](verify-ts/src/index.ts) into your project
+works too.
 
 ```ts
 import { verifyWebhook, WebhookVerificationError } from "@hookline/verify";

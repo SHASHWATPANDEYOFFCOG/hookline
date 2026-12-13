@@ -10,7 +10,6 @@
   ],
   "scripts": {
     "build": "tsc",
-    "prepare": "tsc",
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {

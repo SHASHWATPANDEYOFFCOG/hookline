@@ -21,7 +21,6 @@ out/
 apps/web/test-results/
 apps/web/playwright-report/
 apps/web/blob-report/
-sdk/verify-ts/dist/
 
 # local tooling / editors
 .qodo/
