@@ -33,7 +33,7 @@ Four Go binaries from one module (`api`, `worker`, `janitor`, `chaos-receiver`) 
 git clone https://github.com/SHASHWATPANDEYOFFCOG/hookline.git && cd hookline
 ```
 
-**With Docker** (blocked on the build machine, so this path has not been run yet):
+**With Docker** (CI builds this stack and runs its application services on every push; the Prometheus, Grafana and Jaeger containers have not been started under Compose yet):
 
 ```bash
 make up            # PostgreSQL, Redis, api, 2 workers, janitor, chaos receiver, console, Prometheus, Grafana, Jaeger
@@ -76,7 +76,7 @@ pnpm add "github:SHASHWATPANDEYOFFCOG/hookline#path:sdk/verify-ts"
 | Lease-based claiming (`SKIP LOCKED`), guarded result writes, janitor lease recovery | **Implemented and tested** (8 workers × 10,000 tasks: every task claimed once; `kill -9` of the real worker: zero lost) |
 | Full-jitter retries, dead-letter, 410 disables, Retry-After honoured | **Implemented and tested** |
 | Standard Webhooks signing, 24 h dual-signature rotation, AES-256-GCM envelope-encrypted secrets | **Implemented and tested** (spec test vector) |
-| Per-endpoint token bucket and circuit breaker (Redis Lua, local fallback), per-endpoint in-flight cap, auto-disable | **Implemented and tested** in-process and on miniredis; real Redis 8 run pending |
+| Per-endpoint token bucket and circuit breaker (Redis Lua, local fallback), per-endpoint in-flight cap, auto-disable | **Implemented and tested** in-process, on miniredis and on a real Redis 8 in CI (which caught a Lua number-precision bug, now fixed) |
 | SSRF defence (create-time and dial-time IP checks, no redirects) | **Implemented and tested** |
 | Replay jobs (1,000-task chunks, crash-resumable), audit log, partition maintenance and retention | **Implemented and tested** |
 | OpenAPI contract with kin-openapi contract tests (48/48 operations) and Scalar docs | **Implemented and tested** |
@@ -87,7 +87,8 @@ pnpm add "github:SHASHWATPANDEYOFFCOG/hookline#path:sdk/verify-ts"
 | Prometheus metrics and Grafana dashboard | **Implemented and tested** (`scripts/observability-check.sh`: Prometheus scrapes all binaries, Grafana loads the dashboard and queries Prometheus) |
 | Analytics page (endpoints ranked by failures, latency percentiles) and incident feed | **Implemented and tested** |
 | PostgreSQL restart under load (503 + Retry-After, no loss) and backup/restore | **Implemented and tested** (`scripts/chaos-pg-restart.sh`, pg_dump/pg_restore) |
-| Docker images, Compose (dev/prod), Caddy TLS, nightly backups, GitHub Actions CI/release/loadtest | **Implemented** (not yet executed: no Docker/GitHub in the build environment) |
+| Chaos against Compose: Redis stopped mid-publish, every worker SIGKILLed mid-delivery | **Implemented and tested in CI** (`scripts/chaos-compose.sh`: nothing lost; deliveries keep pace while Redis is down; interrupted deliveries are redelivered) |
+| Docker images, Compose (dev/prod), Caddy TLS, nightly backups, GitHub Actions CI/release/loadtest | **CI runs on every push to main and every PR**: multi-arch images built, Trivy-scanned before they are pushed to GHCR, and the dev Compose stack driven by Playwright and the chaos script. Prod Compose, Caddy, backups and the release deploy are **implemented, not executed** (no VM) |
 | Strict per-endpoint FIFO, tenant sharding / Kafka dispatch, consumer portal | **Designed only** |
 
 ## Benchmarks
@@ -103,11 +104,11 @@ Measured on a laptop (Ryzen 5 5500U, 5.8 GB RAM) with everything co-located; ful
 | Signing | ~2.5–3.0 µs per ~1 KB payload |
 | PostgreSQL restart during 50 msg/s publishing | 366 × 503 with Retry-After, 0 × 500; all 1,414 accepted messages delivered |
 | Lighthouse (mobile / desktop) | Overview 91 / 100, Endpoint detail 88 / 100 (endpoint mobile was 56 before code-splitting and CLS fixes) |
-| Core package coverage (delivery, ratelimit, breaker, signing, ssrf, messages) | 83.0 % of statements |
+| Core package coverage (delivery, ratelimit, breaker, signing, ssrf, messages) | 84.0 % of statements (CI: unit + integration suites on PostgreSQL 18 and Redis 8) |
 
 ## Status and limitations
 
-Progress, evidence and blockers: [docs/PROGRESS.md](docs/PROGRESS.md). Known limitations: [security gaps](docs/security.md#known-gaps-honest-list), [scaling](docs/scaling.md). Not done yet because the build environment had no Docker, GitHub remote or VM: real-Redis runs and the Redis-outage chaos test, image builds and scans, CI execution, public deployment and the demo video.
+Progress, evidence and blockers: [docs/PROGRESS.md](docs/PROGRESS.md). Known limitations: [security gaps](docs/security.md#known-gaps-honest-list), [scaling](docs/scaling.md). Not done yet (needs a VM and domain): the public deployment and release workflow, the scheduled backup on the server, Lighthouse and k6 on the target machine, and the demo video.
 
 ## Versions
 
