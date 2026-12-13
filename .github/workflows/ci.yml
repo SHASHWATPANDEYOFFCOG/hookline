@@ -1,5 +1,9 @@
 name: ci
-on: [push, pull_request]
+# Every pull request and every push to main or a release tag. (Plain `on: [push, pull_request]`
+# ran each PR branch twice: once for the push, once for the pull request.)
+on:
+  push: { branches: [main], tags: ["v*"] }
+  pull_request:
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
