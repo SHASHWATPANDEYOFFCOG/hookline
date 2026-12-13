@@ -175,6 +175,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
           GITLEAKS_ENABLE_COMMENTS: "false"
+          # The action's default (8.24.3) predates the [[allowlists]] syntax in .gitleaks.toml
+          # and silently ignores it; pin the version the config is verified with locally.
+          GITLEAKS_VERSION: "8.30.1"
       # Secrets are gitleaks' job (with a reviewed allowlist); trivy scans dependencies.
       - uses: aquasecurity/trivy-action@v0.36.0
         with: { scan-type: fs, scanners: vuln, severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }
