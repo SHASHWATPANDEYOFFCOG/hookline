@@ -208,3 +208,33 @@ export interface Readiness {
   status: "ready" | "not_ready";
   checks: { postgres: "ok" | "unavailable"; redis: "ok" | "degraded" | "not_configured" };
 }
+export interface EndpointHealth {
+  endpoint_id: string;
+  application_id: string;
+  application_name: string;
+  url: string;
+  status: EndpointStatus;
+  attempts: number;
+  successes: number;
+  success_rate: number | null;
+  p95_ms: number;
+  dead: number;
+}
+export interface Analytics {
+  window: "24h" | "7d";
+  attempts: number;
+  successes: number;
+  success_rate: number | null;
+  latency_ms: { p50: number; p95: number; p99: number };
+  outcome_series: { bucket: string; outcome: Outcome; count: number }[];
+  endpoints: EndpointHealth[];
+}
+export interface Incident {
+  id: string;
+  action: "breaker.opened" | "breaker.reopened" | "breaker.closed" | "endpoint.failing" | "endpoint.auto_disabled" | "endpoint.disabled_gone";
+  endpoint_id: string | null;
+  endpoint_url: string | null;
+  application_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}

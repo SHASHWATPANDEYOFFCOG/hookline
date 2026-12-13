@@ -189,6 +189,17 @@ test("export messages as CSV (owner, current filters)", async () => {
   expect(text).toContain(messageId);
 });
 
+test("analytics ranks endpoints and links to them", async () => {
+  await page.goto("/analytics");
+  await expect(page.getByRole("heading", { name: "Analytics" })).toBeVisible();
+  const row = page.getByRole("row", { name: "Open endpoint http://127.0.0.1:9000/hooks/e2e" });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("100%")).toBeVisible();
+  await expect(page.getByText("No incidents: no breaker has tripped and no endpoint was disabled.")).toBeVisible();
+  await row.click();
+  await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+});
+
 test("loading states: skeletons show while the API is slow", async () => {
   await page.route("**/v1/overview", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
@@ -228,6 +239,7 @@ const routes = () => [
   { name: "app-detail", path: new URL(appUrl).pathname },
   { name: "endpoint-detail", path: new URL(endpointUrl).pathname },
   { name: "messages", path: "/messages" },
+  { name: "analytics", path: "/analytics" },
   { name: "message-detail", path: `/messages/${messageId}` },
   { name: "event-types", path: "/event-types" },
   { name: "api-keys", path: "/settings/api-keys" },

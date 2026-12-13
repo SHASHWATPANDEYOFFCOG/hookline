@@ -589,6 +589,23 @@ paths:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Overview" } } } }
         default: { $ref: "#/components/responses/Problem" }
 
+  /v1/analytics:
+    get:
+      tags: [operations]
+      summary: Tenant delivery analytics, endpoints ranked by failures (viewer)
+      parameters:
+        - { name: window, in: query, schema: { type: string, enum: ["24h", "7d"], default: "24h" } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Analytics" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/incidents:
+    get:
+      tags: [operations]
+      summary: Delivery incidents (breaker changes, failing, auto-disable, 410) for every role (viewer)
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IncidentPage" } } } }
+        default: { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearer:
@@ -637,6 +654,57 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Session" }
   schemas:
+    Analytics:
+      type: object
+      additionalProperties: false
+      required: [window, attempts, successes, success_rate, latency_ms, outcome_series, endpoints]
+      properties:
+        window: { type: string, enum: ["24h", "7d"] }
+        attempts: { type: integer }
+        successes: { type: integer }
+        success_rate: { type: number, nullable: true }
+        latency_ms:
+          type: object
+          additionalProperties: false
+          required: [p50, p95, p99]
+          properties: { p50: { type: number }, p95: { type: number }, p99: { type: number } }
+        outcome_series:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [bucket, outcome, count]
+            properties: { bucket: { type: string, format: date-time }, outcome: { $ref: "#/components/schemas/Outcome" }, count: { type: integer } }
+        endpoints:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [endpoint_id, application_id, application_name, url, status, attempts, successes, success_rate, p95_ms, dead]
+            properties:
+              endpoint_id: { type: string, format: uuid }
+              application_id: { type: string, format: uuid }
+              application_name: { type: string }
+              url: { type: string }
+              status: { type: string, enum: [active, paused, disabled] }
+              attempts: { type: integer }
+              successes: { type: integer }
+              success_rate: { type: number, nullable: true }
+              p95_ms: { type: number }
+              dead: { type: integer }
+    Incident:
+      type: object
+      additionalProperties: false
+      required: [id, action, metadata, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [breaker.opened, breaker.reopened, breaker.closed, endpoint.failing, endpoint.auto_disabled, endpoint.disabled_gone] }
+        endpoint_id: { type: string, format: uuid, nullable: true }
+        endpoint_url: { type: string, nullable: true, description: null when the endpoint has since been deleted }
+        application_id: { type: string, format: uuid, nullable: true }
+        metadata: { type: object }
+        created_at: { type: string, format: date-time }
+    IncidentPage: { type: object, required: [data], properties: { data: { type: array, items: { $ref: "#/components/schemas/Incident" } }, next_cursor: { type: string } } }
     Problem:
       type: object
       required: [type, title, status]

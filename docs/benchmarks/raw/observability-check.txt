@@ -1,0 +1,22 @@
+traffic sent; waiting for scrapes
+== Prometheus targets
+   api up
+   worker up
+   janitor up
+== Dashboard panel queries
+  OK    [Ingest rate (msg/s)]  -> 1 series
+  OK    [Queue depth (pending tasks)]  -> 1 series
+  OK    [Delivery lag p50 / p95 / p99] p50 -> 1 series
+  OK    [Delivery lag p50 / p95 / p99] p95 -> 1 series
+  OK    [Delivery lag p50 / p95 / p99] p99 -> 1 series
+  OK    [Attempt outcomes (attempts/s)] {{outcome}} -> 2 series
+  OK    [Breaker transitions] {{transition}} -> 2 series
+  OK    [Lease expiries and Redis fallbacks] lease expiries -> 1 series
+  EMPTY [Lease expiries and Redis fallbacks] fallback {{component}} -> 0 series
+  OK    [Attempt duration p95]  -> 1 series
+  OK    [pgx pool: acquired vs max] acquired {{service}} -> 3 series
+  OK    [pgx pool: acquired vs max] max {{service}} -> 3 series
+1 queries returned no data
+== Grafana
+  dashboard: Hookline delivery panels: 8 folder: Hookline
+  grafana -> prometheus query: 200 value: 1.6545999999999998

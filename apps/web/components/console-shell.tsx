@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   AppWindow,
   BookOpen,
+  ChartColumn,
   ChevronsUpDown,
   KeyRound,
   LayoutDashboard,
@@ -46,6 +47,7 @@ export const nav: { section: string; items: NavItem[] }[] = [
       { href: "/", label: "Overview", icon: LayoutDashboard },
       { href: "/apps", label: "Applications", icon: AppWindow },
       { href: "/messages", label: "Messages", icon: Mail },
+      { href: "/analytics", label: "Analytics", icon: ChartColumn },
       { href: "/event-types", label: "Event types", icon: Tags },
       { href: "/system", label: "System", icon: Network },
     ],

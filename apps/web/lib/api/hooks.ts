@@ -2,7 +2,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, qs } from "./client";
 import type {
+  Analytics,
   ApiKey,
+  Incident,
   App,
   Attempt,
   AuditEntry,
@@ -95,6 +97,17 @@ export const useReplayJob = (id: string | null) =>
     queryFn: () => api<ReplayJob>(`/v1/replay-jobs/${id}`),
     enabled: !!id,
     refetchInterval: (q) => (q.state.data && ["completed", "failed"].includes(q.state.data.state) ? false : 1000),
+  });
+
+export const useAnalytics = (window: string) =>
+  useQuery({ queryKey: ["analytics", window], queryFn: () => api<Analytics>(`/v1/analytics${qs({ window })}`), refetchInterval: LIVE });
+export const useIncidents = () =>
+  useInfiniteQuery({
+    queryKey: ["incidents"],
+    queryFn: ({ pageParam }) => api<Page<Incident>>(`/v1/incidents${qs({ cursor: pageParam, limit: 50 })}`),
+    initialPageParam: "" as string,
+    getNextPageParam: (p) => p.next_cursor || undefined,
+    refetchInterval: LIVE,
   });
 
 export const useApiKeys = () => useQuery({ queryKey: ["api-keys"], queryFn: () => api<Page<ApiKey>>("/v1/api-keys") });

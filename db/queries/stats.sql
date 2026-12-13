@@ -51,3 +51,44 @@ LIMIT 50;
 
 -- name: ListTenantEndpointIDs :many
 SELECT e.id, e.application_id, e.url FROM endpoints e WHERE e.tenant_id = @tenant_id ORDER BY e.id LIMIT 500;
+
+-- name: EndpointAnalytics :many
+-- Per-endpoint health for the analytics page, worst first.
+SELECT e.id, e.application_id, a.name AS application_name, e.url, e.status,
+       coalesce(s.attempts, 0)::bigint AS attempts,
+       coalesce(s.successes, 0)::bigint AS successes,
+       coalesce(s.p95_ms, 0)::float8 AS p95_ms,
+       (SELECT count(*) FROM delivery_tasks t WHERE t.tenant_id = e.tenant_id AND t.endpoint_id = e.id AND t.status = 'dead')::bigint AS dead
+FROM endpoints e
+JOIN applications a ON a.id = e.application_id
+LEFT JOIN LATERAL (
+  SELECT count(*) AS attempts, count(*) FILTER (WHERE da.outcome = 'success') AS successes,
+         percentile_cont(0.95) WITHIN GROUP (ORDER BY da.duration_ms) AS p95_ms
+  FROM delivery_attempts da
+  WHERE da.tenant_id = e.tenant_id AND da.endpoint_id = e.id AND da.started_at >= @since
+) s ON true
+WHERE e.tenant_id = @tenant_id
+ORDER BY coalesce(s.attempts, 0) - coalesce(s.successes, 0) DESC, coalesce(s.attempts, 0) DESC, e.id
+LIMIT 200;
+
+-- name: TenantLatency :one
+SELECT coalesce(percentile_cont(0.5)  WITHIN GROUP (ORDER BY duration_ms), 0)::float8 AS p50_ms,
+       coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms), 0)::float8 AS p95_ms,
+       coalesce(percentile_cont(0.99) WITHIN GROUP (ORDER BY duration_ms), 0)::float8 AS p99_ms,
+       count(*)::bigint AS attempts,
+       count(*) FILTER (WHERE outcome = 'success')::bigint AS successes
+FROM delivery_attempts
+WHERE tenant_id = @tenant_id AND started_at >= @since;
+
+-- name: ListIncidents :many
+-- Delivery incidents recorded by workers and the janitor (system actor) for this tenant.
+SELECT l.id, l.action, l.target_id, l.metadata, l.created_at,
+       coalesce(e.url, '')::text AS endpoint_url,
+       coalesce(e.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS application_id
+FROM audit_log l
+LEFT JOIN endpoints e ON e.id = l.target_id AND e.tenant_id = l.tenant_id
+WHERE l.tenant_id = @tenant_id
+  AND l.action IN ('breaker.opened', 'breaker.reopened', 'breaker.closed', 'endpoint.failing', 'endpoint.auto_disabled', 'endpoint.disabled_gone')
+  AND (sqlc.narg('cursor')::uuid IS NULL OR l.id < sqlc.narg('cursor')::uuid)
+ORDER BY l.id DESC
+LIMIT @lim;

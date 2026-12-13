@@ -7,10 +7,78 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+const endpointAnalytics = `-- name: EndpointAnalytics :many
+SELECT e.id, e.application_id, a.name AS application_name, e.url, e.status,
+       coalesce(s.attempts, 0)::bigint AS attempts,
+       coalesce(s.successes, 0)::bigint AS successes,
+       coalesce(s.p95_ms, 0)::float8 AS p95_ms,
+       (SELECT count(*) FROM delivery_tasks t WHERE t.tenant_id = e.tenant_id AND t.endpoint_id = e.id AND t.status = 'dead')::bigint AS dead
+FROM endpoints e
+JOIN applications a ON a.id = e.application_id
+LEFT JOIN LATERAL (
+  SELECT count(*) AS attempts, count(*) FILTER (WHERE da.outcome = 'success') AS successes,
+         percentile_cont(0.95) WITHIN GROUP (ORDER BY da.duration_ms) AS p95_ms
+  FROM delivery_attempts da
+  WHERE da.tenant_id = e.tenant_id AND da.endpoint_id = e.id AND da.started_at >= $1
+) s ON true
+WHERE e.tenant_id = $2
+ORDER BY coalesce(s.attempts, 0) - coalesce(s.successes, 0) DESC, coalesce(s.attempts, 0) DESC, e.id
+LIMIT 200
+`
+
+type EndpointAnalyticsParams struct {
+	Since    time.Time `json:"since"`
+	TenantID uuid.UUID `json:"tenant_id"`
+}
+
+type EndpointAnalyticsRow struct {
+	ID              uuid.UUID      `json:"id"`
+	ApplicationID   uuid.UUID      `json:"application_id"`
+	ApplicationName string         `json:"application_name"`
+	Url             string         `json:"url"`
+	Status          EndpointStatus `json:"status"`
+	Attempts        int64          `json:"attempts"`
+	Successes       int64          `json:"successes"`
+	P95Ms           float64        `json:"p95_ms"`
+	Dead            int64          `json:"dead"`
+}
+
+// Per-endpoint health for the analytics page, worst first.
+func (q *Queries) EndpointAnalytics(ctx context.Context, arg EndpointAnalyticsParams) ([]EndpointAnalyticsRow, error) {
+	rows, err := q.db.Query(ctx, endpointAnalytics, arg.Since, arg.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EndpointAnalyticsRow{}
+	for rows.Next() {
+		var i EndpointAnalyticsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.ApplicationName,
+			&i.Url,
+			&i.Status,
+			&i.Attempts,
+			&i.Successes,
+			&i.P95Ms,
+			&i.Dead,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const endpointStats = `-- name: EndpointStats :one
 SELECT count(*)::bigint AS attempts,
@@ -117,6 +185,64 @@ func (q *Queries) EndpointTimeseries(ctx context.Context, arg EndpointTimeseries
 			&i.Attempts,
 			&i.Successes,
 			&i.P95Ms,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listIncidents = `-- name: ListIncidents :many
+SELECT l.id, l.action, l.target_id, l.metadata, l.created_at,
+       coalesce(e.url, '')::text AS endpoint_url,
+       coalesce(e.application_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS application_id
+FROM audit_log l
+LEFT JOIN endpoints e ON e.id = l.target_id AND e.tenant_id = l.tenant_id
+WHERE l.tenant_id = $1
+  AND l.action IN ('breaker.opened', 'breaker.reopened', 'breaker.closed', 'endpoint.failing', 'endpoint.auto_disabled', 'endpoint.disabled_gone')
+  AND ($2::uuid IS NULL OR l.id < $2::uuid)
+ORDER BY l.id DESC
+LIMIT $3
+`
+
+type ListIncidentsParams struct {
+	TenantID uuid.UUID  `json:"tenant_id"`
+	Cursor   *uuid.UUID `json:"cursor"`
+	Lim      int32      `json:"lim"`
+}
+
+type ListIncidentsRow struct {
+	ID            uuid.UUID       `json:"id"`
+	Action        string          `json:"action"`
+	TargetID      *uuid.UUID      `json:"target_id"`
+	Metadata      json.RawMessage `json:"metadata"`
+	CreatedAt     time.Time       `json:"created_at"`
+	EndpointUrl   string          `json:"endpoint_url"`
+	ApplicationID uuid.UUID       `json:"application_id"`
+}
+
+// Delivery incidents recorded by workers and the janitor (system actor) for this tenant.
+func (q *Queries) ListIncidents(ctx context.Context, arg ListIncidentsParams) ([]ListIncidentsRow, error) {
+	rows, err := q.db.Query(ctx, listIncidents, arg.TenantID, arg.Cursor, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIncidentsRow{}
+	for rows.Next() {
+		var i ListIncidentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Action,
+			&i.TargetID,
+			&i.Metadata,
+			&i.CreatedAt,
+			&i.EndpointUrl,
+			&i.ApplicationID,
 		); err != nil {
 			return nil, err
 		}
@@ -244,6 +370,42 @@ func (q *Queries) OutcomeTimeseries(ctx context.Context, arg OutcomeTimeseriesPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const tenantLatency = `-- name: TenantLatency :one
+SELECT coalesce(percentile_cont(0.5)  WITHIN GROUP (ORDER BY duration_ms), 0)::float8 AS p50_ms,
+       coalesce(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms), 0)::float8 AS p95_ms,
+       coalesce(percentile_cont(0.99) WITHIN GROUP (ORDER BY duration_ms), 0)::float8 AS p99_ms,
+       count(*)::bigint AS attempts,
+       count(*) FILTER (WHERE outcome = 'success')::bigint AS successes
+FROM delivery_attempts
+WHERE tenant_id = $1 AND started_at >= $2
+`
+
+type TenantLatencyParams struct {
+	TenantID uuid.UUID `json:"tenant_id"`
+	Since    time.Time `json:"since"`
+}
+
+type TenantLatencyRow struct {
+	P50Ms     float64 `json:"p50_ms"`
+	P95Ms     float64 `json:"p95_ms"`
+	P99Ms     float64 `json:"p99_ms"`
+	Attempts  int64   `json:"attempts"`
+	Successes int64   `json:"successes"`
+}
+
+func (q *Queries) TenantLatency(ctx context.Context, arg TenantLatencyParams) (TenantLatencyRow, error) {
+	row := q.db.QueryRow(ctx, tenantLatency, arg.TenantID, arg.Since)
+	var i TenantLatencyRow
+	err := row.Scan(
+		&i.P50Ms,
+		&i.P95Ms,
+		&i.P99Ms,
+		&i.Attempts,
+		&i.Successes,
+	)
+	return i, err
 }
 
 const tenantOverview = `-- name: TenantOverview :one

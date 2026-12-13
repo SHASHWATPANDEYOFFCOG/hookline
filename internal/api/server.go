@@ -136,6 +136,8 @@ func (s *Server) Handler() http.Handler {
 	authed("GET /v1/replay-jobs/{id}", permRead, s.getReplayJob)
 	authed("GET /v1/audit-log", permAdmin, s.listAudit)
 	authed("GET /v1/overview", permRead, s.overview)
+	authed("GET /v1/analytics", permRead, s.analytics)
+	authed("GET /v1/incidents", permRead, s.incidents)
 
 	mux.Handle("/", s.wrapPublic("notfound", func(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NotFound("Route")
