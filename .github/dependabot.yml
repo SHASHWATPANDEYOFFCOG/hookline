@@ -1,6 +1,45 @@
 version: 2
+
+# Minor and patch updates arrive grouped, once a month, one PR per ecosystem, each verified by CI.
+# Major upgrades (Go, Node, TypeScript, React majors) are planned deliberately.
 updates:
-  - { package-ecosystem: gomod, directory: "/", schedule: { interval: weekly } }
-  - { package-ecosystem: npm, directory: "/apps/web", schedule: { interval: weekly } }
-  - { package-ecosystem: github-actions, directory: "/", schedule: { interval: weekly } }
-  - { package-ecosystem: docker, directory: "/deploy/docker", schedule: { interval: weekly } }
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      go-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      web-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /deploy/docker
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
