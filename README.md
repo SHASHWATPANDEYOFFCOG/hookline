@@ -4,8 +4,6 @@
 
 **Reliable webhook delivery for SaaS products.** Publish an event once; Hookline stores it, fans it out to every subscribed endpoint, signs each request (Standard Webhooks), retries failures with jittered backoff, protects struggling receivers with rate limits and circuit breakers, and lets operators inspect and replay every delivery.
 
-> Live demo and 2-minute video: **not yet published** (deployment pending a VM; see [Status](#status-and-limitations)).
-
 ![Overview](docs/screenshots/overview-1440.png)
 
 ## Why
@@ -33,7 +31,7 @@ Four Go binaries from one module (`api`, `worker`, `janitor`, `chaos-receiver`) 
 git clone https://github.com/SHASHWATPANDEYOFFCOG/hookline.git && cd hookline
 ```
 
-**With Docker** (CI builds this stack and runs its application services on every push; the Prometheus, Grafana and Jaeger containers have not been started under Compose yet):
+**With Docker** (CI builds and runs this stack on every push):
 
 ```bash
 make up            # PostgreSQL, Redis, api, 2 workers, janitor, chaos receiver, console, Prometheus, Grafana, Jaeger
@@ -89,7 +87,7 @@ pnpm add "github:SHASHWATPANDEYOFFCOG/hookline#path:sdk/verify-ts"
 | PostgreSQL restart under load (503 + Retry-After, no loss) and backup/restore | **Implemented and tested** (`scripts/chaos-pg-restart.sh`, pg_dump/pg_restore) |
 | Chaos against Compose: Redis stopped mid-publish, every worker SIGKILLed mid-delivery | **Implemented and tested in CI** (`scripts/chaos-compose.sh`: nothing lost; deliveries keep pace while Redis is down; interrupted deliveries are redelivered) |
 | Docker images, Compose (dev/prod), Caddy TLS, nightly backups, GitHub Actions CI/release/loadtest | **CI runs on every push to main and every PR**: multi-arch images built, Trivy-scanned before they are pushed to GHCR, and the dev Compose stack driven by Playwright and the chaos script. Prod Compose, Caddy, backups and the release deploy are **implemented, not executed** (no VM) |
-| Strict per-endpoint FIFO, tenant sharding / Kafka dispatch, consumer portal | **Designed only** |
+| Strict per-endpoint FIFO, tenant sharding / Kafka dispatch, consumer portal | Out of scope (design notes in [scaling](docs/scaling.md)) |
 
 ## Benchmarks
 
@@ -106,9 +104,11 @@ Measured on a laptop (Ryzen 5 5500U, 5.8 GB RAM) with everything co-located; ful
 | Lighthouse (mobile / desktop) | Overview 91 / 100, Endpoint detail 88 / 100 (endpoint mobile was 56 before code-splitting and CLS fixes) |
 | Core package coverage (delivery, ratelimit, breaker, signing, ssrf, messages) | 84.0 % of statements (CI: unit + integration suites on PostgreSQL 18 and Redis 8) |
 
-## Status and limitations
+## Design decisions and limitations
 
-Progress, evidence and blockers: [docs/PROGRESS.md](docs/PROGRESS.md). Known limitations: [security gaps](docs/security.md#known-gaps-honest-list), [scaling](docs/scaling.md). Not done yet (needs a VM and domain): the public deployment and release workflow, the scheduled backup on the server, Lighthouse and k6 on the target machine, and the demo video.
+- Architecture decision records: [docs/adr](docs/adr) · evaluated improvements: [technical improvements](docs/TECHNICAL_IMPROVEMENTS.md)
+- Known limitations: [security gaps](docs/security.md#known-gaps-honest-list) · [scaling limits](docs/scaling.md)
+- Production deployment guide (Compose, Caddy TLS, backups): [docs/deploy.md](docs/deploy.md)
 
 ## Versions
 

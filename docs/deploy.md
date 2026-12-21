@@ -52,7 +52,7 @@ Releases: pushing a `v*` tag runs CI; after every check passes, the `images` job
 
 ## 4. Backups and restore
 
-The `backup` service writes `pg_dump -Fc` nightly at 02:30 to `deploy/compose/backups/` and deletes dumps older than 7 days. Restore test (run once and record the result in PROGRESS.md):
+The `backup` service writes `pg_dump -Fc` nightly at 02:30 to `deploy/compose/backups/` and deletes dumps older than 7 days. Restore test:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec postgres createdb -U hookline restore_check

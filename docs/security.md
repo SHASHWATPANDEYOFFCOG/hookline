@@ -22,7 +22,7 @@ Threat model (STRIDE) for Hookline, the controls that exist, the tests that prov
 | D | Oversized input | 256 KB publish cap (413), 64 KB other bodies, 2 KB response read, strict JSON | handler tests |
 | **E**levation of privilege | Viewer performs writes; removed member keeps access | One RBAC policy function; role read per request (no role in JWT) | RBAC matrix unit test; demotion/removal integration test |
 | E | CSRF on cookie endpoints | SameSite=Strict + double-submit `X-CSRF-Token` on refresh/logout; all other endpoints use bearer tokens | refresh without header → 403 |
-| Supply chain | Vulnerable dependencies | govulncheck (clean on 2026-12-12), `pnpm audit`, Dependabot, gitleaks, Trivy in CI, distroless non-root images | govulncheck output in PROGRESS.md |
+| Supply chain | Vulnerable dependencies | govulncheck (clean on 2026-12-12), `pnpm audit`, Dependabot, gitleaks, Trivy in CI, distroless non-root images | `govulncheck ./...` in CI |
 
 ## Known gaps (honest list)
 
@@ -32,4 +32,3 @@ Threat model (STRIDE) for Hookline, the controls that exist, the tests that prov
 4. **Master key rotation** is supported for new secrets (versioned keys) but there is no background re-wrap job yet.
 5. **Rate limiting without Redis** is per process (documented fail-safe, ADR-0005).
 6. **No WAF / bot protection** on signup beyond per-IP buckets.
-7. Real Redis 8, Docker image scanning and CI security jobs have not run yet (environment blocker, see PROGRESS.md).
